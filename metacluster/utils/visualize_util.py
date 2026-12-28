@@ -6,9 +6,17 @@
 
 import pandas as pd
 import plotly.express as px
-import plotly.io as pio
+from pathlib import Path
 
-pio.kaleido.scope.mathjax = None
+
+def _save_figure(fig, save_path, file_name, exts):
+    Path(save_path).mkdir(parents=True, exist_ok=True)
+    for ext in exts:
+        path = str(Path(save_path) / f"{file_name}{ext}")
+        if ext == ".html":
+            fig.write_html(path)
+        else:
+            fig.write_image(path)
 
 
 def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabel=None, title="Boxplot of comparison models",
@@ -56,7 +64,7 @@ def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabe
         The path to save the figure
     """
     yaxis = dict(nticks=8)
-    if abs(df.iloc[0][-1]) > 1e5 or abs(df.iloc[0][-1]) < 1e-5:
+    if abs(df.iloc[0, -1]) > 1e5 or abs(df.iloc[0, -1]) < 1e-5:
         yaxis = dict(tickformat=".2e", exponentformat="power", showexponent="first")
     if xlabel is None:
         xlabel = ""
@@ -75,8 +83,7 @@ def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabe
                       margin=dict(l=25, r=20, t=40, b=20), showlegend=show_legend,
                       title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
                       font=dict(size=15), yaxis=yaxis)
-    for idx, ext in enumerate(exts):
-        fig.write_image(f"{save_path}/{file_name}{ext}")
+    _save_figure(fig, save_path, file_name, exts)
 
 
 def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabel="Fitness value", title="Convergence chart of comparison models",
@@ -120,7 +127,7 @@ def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabe
         The path to save the figure
     """
     yaxis = dict(nticks=8)
-    if abs(df.iloc[0][-1]) > 1e5 or abs(df.iloc[0][-1]) < 1e-5:
+    if abs(df.iloc[0, -1]) > 1e5 or abs(df.iloc[0, -1]) < 1e-5:
         yaxis = dict(tickformat=".2e", exponentformat="power", showexponent="first")
     if xlabel is None:
         xlabel = ""
@@ -140,5 +147,4 @@ def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabe
                       margin=dict(l=25, r=20, t=40, b=20), showlegend=True,
                       title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
                       font=dict(size=15), yaxis=yaxis)
-    for idx, ext in enumerate(exts):
-        fig.write_image(f"{save_path}/{file_name}{ext}")
+    _save_figure(fig, save_path, file_name, exts)
