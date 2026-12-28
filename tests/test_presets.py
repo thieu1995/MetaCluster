@@ -2,10 +2,10 @@ import numpy as np
 import pytest
 from permetrics import ClusteringMetric
 
-from metacluster import MhaGaussianMixtureTuner
+from metacluster import MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner
 
 
-@pytest.mark.parametrize("tuner,key", [(MhaGaussianMixtureTuner, "n_components")])
+@pytest.mark.parametrize("tuner,key", [(MhaGaussianMixtureTuner, "n_components"), (MhaMiniBatchKMeansTuner, "n_clusters")])
 def test_predictive_presets(tuner, key, blobs, search):
     blobs.split_train_val_test(stratify=blobs.y)
     model = tuner(**search)
