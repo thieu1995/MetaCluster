@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 from metacluster.mha_cluster import MhaKCentersClustering, _Support
-from metacluster.utils import cluster, mealpy_util as mu
+from metacluster.utils import cluster
+from metacluster.utils import mealpy_util as mu
 from metacluster.utils.io_util import write_dict_to_csv
 from metacluster.utils.visualize_util import export_boxplot_figures, export_convergence_figures
 

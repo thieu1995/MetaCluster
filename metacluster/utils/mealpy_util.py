@@ -14,7 +14,6 @@ from sklearn.utils.validation import check_array
 from metacluster.utils import cluster
 from metacluster.utils.data_loader import Data
 
-
 OPTIMIZERS = get_all_optimizers(verbose=False)
 
 

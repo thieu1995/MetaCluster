@@ -1,63 +1,29 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 09:38, 10/11/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Use the same held-out silhouette criterion for a scikit-learn grid baseline."""
 
-# import numpy as np
-# from sklearn.cluster import KMeans
-# from sklearn.model_selection import GridSearchCV
-#
-# kmeans = KMeans()
-#
-# param_grid = {
-#     'n_clusters': [2, 3, 4, 5, 6, 7, 8],
-#     'init': ['k-means++', 'random'],
-#     'max_iter': [100, 200, 300],
-#     'n_init': [10, 15, 20],
-#     'random_state': [42]
-# }
-#
-# grid_search = GridSearchCV(kmeans, param_grid, cv=5)
-# grid_search.fit(X)
-#
-# best_params = grid_search.best_params_
-# print(best_params)
-#
-# best_kmeans = grid_search.best_estimator_
-
-
-
-import numpy as np
-from sklearn.datasets import make_blobs
+from permetrics import ClusteringMetric
 from sklearn.cluster import KMeans
-from sklearn.model_selection import GridSearchCV
+from sklearn.datasets import make_blobs
+from sklearn.metrics import adjusted_rand_score
+from sklearn.model_selection import GridSearchCV, KFold, train_test_split
 
-# Generate synthetic data
-X, y = make_blobs(n_samples=300, centers=4, random_state=42, cluster_std=1.0)
 
-# Create the KMeans model
-kmeans = KMeans()
+def silhouette(estimator, X):
+    return ClusteringMetric(X=X, y_pred=estimator.predict(X)).SI()
 
-# Define the parameter grid
-param_grid = {
-    'n_clusters': [2, 3, 4, 5, 6, 7, 8],
-    'init': ['k-means++', 'random'],
-    'max_iter': [100, 200, 300],
-    'n_init': [10, 15, 20],
-    'random_state': [42]
-}
 
-# Create the GridSearchCV object
-grid_search = GridSearchCV(kmeans, param_grid, cv=2, verbose=2)
+def main():
+    X, y = make_blobs(n_samples=300, centers=4, random_state=42)
+    train, test, _, truth = train_test_split(X, y, random_state=42)
+    search = GridSearchCV(
+        KMeans(n_init=10, random_state=42),
+        {"n_clusters": range(2, 7), "init": ["k-means++", "random"]},
+        cv=KFold(3, shuffle=True, random_state=42),
+        scoring=silhouette,
+        error_score="raise",
+    )
+    search.fit(train)
+    print(search.best_params_, "Test ARS", adjusted_rand_score(truth, search.predict(test)))
 
-# Fit the GridSearchCV object on your data
-grid_search.fit(X)
 
-# Retrieve the best parameters
-best_params = grid_search.best_params_
-print(best_params)
-
-# Retrieve the best model
-best_kmeans = grid_search.best_estimator_
-print(best_kmeans)
+if __name__ == "__main__":
+    main()

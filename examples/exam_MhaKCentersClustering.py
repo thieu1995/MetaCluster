@@ -1,24 +1,17 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 20:33, 10/11/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Optimize coordinates on training data with parallel candidate evaluations."""
 
-from metacluster import get_dataset, MhaKCentersClustering
-import time
+from metacluster import MhaKCentersClustering, get_dataset
 
-data = get_dataset("aggregation")
-data.X, scaler = data.scale(data.X, method="MinMaxScaler", feature_range=(0, 1))
 
-# Get all supported methods and print them out
-MhaKCentersClustering.get_support(name="all")
+def main():
+    data = get_dataset("aggregation")
+    data.split_train_test(random_state=10)
+    data.scale_splits()
+    model = MhaKCentersClustering("OriginalGWO", {"epoch": 4, "pop_size": 12}, seed=10)
+    model.fit(data, n_clusters=7, obj="SSEI", mode="thread", n_workers=2, verbose=False)
+    print("Training convergence", model.convergence)
+    print("Test assignments", model.predict(data.X_test))
 
-time_run = time.perf_counter()
-model = MhaKCentersClustering(optimizer="OriginalWOA", optimizer_paras={"name": "GWO", "epoch": 10, "pop_size": 20}, seed=10)
-model.fit(data, cluster_finder="elbow", obj="SSEI", verbose=True)
 
-print(model.best_agent)
-print(model.convergence)
-print(model.predict(data.X))
-
-print(f"Time process: {time.perf_counter() - time_run} seconds")
+if __name__ == "__main__":
+    main()

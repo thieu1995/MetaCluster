@@ -1,12 +1,13 @@
 #!/usr/bin/env python
-# Created by "Thieu" at 17:17, 31/07/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+# Created by "Thieu" at 17:17, 31/07/2023 ----------%
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
+
+from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
-from pathlib import Path
 
 
 def _save_figure(fig, save_path, file_name, exts):
@@ -19,8 +20,18 @@ def _save_figure(fig, save_path, file_name, exts):
             fig.write_image(path)
 
 
-def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabel=None, title="Boxplot of comparison models",
-                           show_legend=True, show_mean_only=False, exts=(".png", ".pdf"), file_name="boxplot", save_path="history"):
+def export_boxplot_figures(
+    df,
+    figure_size=(500, 600),
+    xlabel="Optimizer",
+    ylabel=None,
+    title="Boxplot of comparison models",
+    show_legend=True,
+    show_mean_only=False,
+    exts=(".png", ".pdf"),
+    file_name="boxplot",
+    save_path="history",
+):
     """
     Parameters
     ----------
@@ -76,18 +87,33 @@ def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabe
     col_name = list(df.columns)[-1]
     if ylabel is None:
         ylabel = col_name
-    fig = px.box(df, x="optimizer", y=col_name, color="optimizer",
-                 labels={'optimizer': xlabel, col_name: ylabel})
+    fig = px.box(
+        df, x="optimizer", y=col_name, color="optimizer", labels={"optimizer": xlabel, col_name: ylabel}
+    )
     fig.update_traces(boxmean=boxmean)  # boxmean=True if want to show mean only
-    fig.update_layout(width=figure_size[0], height=figure_size[1],
-                      margin=dict(l=25, r=20, t=40, b=20), showlegend=show_legend,
-                      title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
-                      font=dict(size=15), yaxis=yaxis)
+    fig.update_layout(
+        width=figure_size[0],
+        height=figure_size[1],
+        margin=dict(l=25, r=20, t=40, b=20),
+        showlegend=show_legend,
+        title={"text": title, "x": 0.5, "xanchor": "center", "yanchor": "top"},
+        font=dict(size=15),
+        yaxis=yaxis,
+    )
     _save_figure(fig, save_path, file_name, exts)
 
 
-def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabel="Fitness value", title="Convergence chart of comparison models",
-                               legend_name="Optimizer", exts=(".png", ".pdf"), file_name="convergence", save_path="history"):
+def export_convergence_figures(
+    df,
+    figure_size=(500, 600),
+    xlabel="Epoch",
+    ylabel="Fitness value",
+    title="Convergence chart of comparison models",
+    legend_name="Optimizer",
+    exts=(".png", ".pdf"),
+    file_name="convergence",
+    save_path="history",
+):
     """
     Parameters
     ----------
@@ -139,12 +165,22 @@ def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabe
         legend_name = "Optimizer"
     # Melt the DataFrame to convert it from wide to long format
     df = df.reset_index()
-    df_long = pd.melt(df, id_vars='index', var_name='Column', value_name='Value')
+    df_long = pd.melt(df, id_vars="index", var_name="Column", value_name="Value")
     # Define the line chart using Plotly Express
-    fig = px.line(df_long, x='index', y='Value', color='Column',
-                  labels={'index': xlabel, 'Value': ylabel, 'Column': legend_name})
-    fig.update_layout(width=figure_size[0], height=figure_size[1],
-                      margin=dict(l=25, r=20, t=40, b=20), showlegend=True,
-                      title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
-                      font=dict(size=15), yaxis=yaxis)
+    fig = px.line(
+        df_long,
+        x="index",
+        y="Value",
+        color="Column",
+        labels={"index": xlabel, "Value": ylabel, "Column": legend_name},
+    )
+    fig.update_layout(
+        width=figure_size[0],
+        height=figure_size[1],
+        margin=dict(l=25, r=20, t=40, b=20),
+        showlegend=True,
+        title={"text": title, "x": 0.5, "xanchor": "center", "yanchor": "top"},
+        font=dict(size=15),
+        yaxis=yaxis,
+    )
     _save_figure(fig, save_path, file_name, exts)

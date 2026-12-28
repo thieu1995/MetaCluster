@@ -88,7 +88,7 @@ setuptools.setup(
     ],
     install_requires=REQUIREMENTS,
     extras_require={
-        "dev": ["pytest>=8.3.5", "pytest-cov>=5", "ruff>=0.9", "build", "twine>=4.0.1"],
+        "dev": ["pytest>=8.3.5", "pytest-cov>=5", "ruff==0.17.8", "build", "twine>=4.0.1"],
     },
     python_requires='>=3.8',
 )

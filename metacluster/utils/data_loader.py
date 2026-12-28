@@ -4,11 +4,12 @@
 #       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
-import pandas as pd
-import numpy as np
 from pathlib import Path
-from sklearn.model_selection import train_test_split
+
+import numpy as np
+import pandas as pd
 from sklearn import preprocessing
+from sklearn.model_selection import train_test_split
 from sklearn.utils.validation import check_consistent_length
 
 
@@ -152,8 +153,8 @@ def get_dataset(dataset_name):
     data: Data
         The instance of Data class, that hold X and y variables.
     """
-    dir_root = f"{Path(__file__).parent.parent.__str__()}/data"
-    list_path = Path(f"{dir_root}").glob("*.csv")
+    dir_root = Path(__file__).parent.parent / "data"
+    list_path = dir_root.glob("*.csv")
     list_datasets = sorted(pf.stem for pf in list_path)
 
     if dataset_name not in list_datasets:
@@ -162,7 +163,7 @@ def get_dataset(dataset_name):
         for idx, dataset in enumerate(list_datasets):
             print(f"\t{idx + 1}: {dataset}")
     else:
-        df = pd.read_csv(f"{dir_root}/{dataset_name}.csv", header=None)
+        df = pd.read_csv(dir_root / f"{dataset_name}.csv", header=None)
         data = Data(np.array(df.iloc[:, 0:-1]), np.array(df.iloc[:, -1]), name=dataset_name)
         print(f"Requested dataset: {dataset_name} found and loaded!")
         return data

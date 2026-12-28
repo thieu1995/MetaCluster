@@ -116,7 +116,10 @@ def _choose(X, counts, score, seed, select=max):
 
 
 def get_clusters_by_silhouette_score(X, list_clusters=None, seed=20, **kwargs):
-    return _choose(X, list_clusters, metrics.silhouette_score, seed)
+    def silhouette(matrix, labels):
+        return ClusteringMetric(X=matrix, y_pred=labels).SI()
+
+    return _choose(X, list_clusters, silhouette, seed)
 
 
 def get_clusters_by_davies_bouldin(X, list_clusters=None, seed=20, **kwargs):

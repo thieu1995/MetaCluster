@@ -1,19 +1,19 @@
 #!/usr/bin/env python
-# Created by "Thieu" at 16:10, 31/07/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+# Created by "Thieu" at 16:10, 31/07/2023 ----------%
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import csv
 from pathlib import Path
 
 
-def write_dict_to_csv(data:dict, save_path=None, file_name=None):
+def write_dict_to_csv(data: dict, save_path=None, file_name=None):
     """
-    Write a list of dictionaries to a CSV file.
+    Append one row and write a header for a new file.
 
     Args:
-        data (list): A list of dictionaries.
+        data (dict): A mapping from column name to value.
         save_path (str): Path to save the file
         file_name (str): The name of the output CSV file.
 
@@ -24,9 +24,8 @@ def write_dict_to_csv(data:dict, save_path=None, file_name=None):
     Path(save_path).mkdir(parents=True, exist_ok=True)
     is_file_existed = Path(save_file).exists()
 
-    with open(save_file, mode='a', newline='') as file:
+    with open(save_file, mode="a", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=data.keys())
         if not is_file_existed:
             writer.writeheader()
         writer.writerow(data)
-    return None

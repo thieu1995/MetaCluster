@@ -58,3 +58,16 @@ def test_finders_respect_candidates_and_seed():
     np.testing.assert_allclose(gaps, 0, atol=1e-10)
     np.testing.assert_allclose(errors, 0)
     assert cluster.get_clusters_by_elbow(X[:3]) == 2
+
+
+def test_bundled_datasets():
+    from pathlib import Path
+
+    import metacluster
+
+    paths = sorted((Path(metacluster.__file__).parent / "data").glob("*.csv"))
+    assert len(paths) == 48
+    for path in paths:
+        data = get_dataset(path.stem)
+        assert len(data.X) == len(data.y) > 0
+        assert np.isfinite(data.X).all()

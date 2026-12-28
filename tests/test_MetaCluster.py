@@ -81,3 +81,21 @@ def test_all_registered_metrics_return_scalars(blobs):
     evaluator = ClusteringMetric(y_true=blobs.y, y_pred=np.roll(blobs.y, 1), X=blobs.X)
     results = evaluator.get_metrics_by_list_names(list(MetaCluster.SUPPORT["metrics"]))
     assert all(np.isfinite(value) for value in results.values())
+
+
+def test_reject_unsupported_parallel_optimizer(blobs):
+    model = MhaKCentersClustering("OriginalPSO", {"epoch": 1, "pop_size": 8})
+    with pytest.raises(ValueError, match="parallel"):
+        model.fit(blobs, mode="thread", n_workers=2)
+
+
+def test_finder_and_train_only(blobs, search):
+    blobs.split_train_val_test()
+    blobs.y_train = None
+    model = MhaKCentersClustering(**search).fit(blobs, cluster_finder="silhouette", verbose=False)
+    first = model.cluster_centers_.copy()
+    blobs.X_test[:] = -1e6
+    blobs.X_val[:] = 1e6
+    model.fit(blobs, cluster_finder="silhouette", verbose=False)
+    np.testing.assert_array_equal(model.cluster_centers_, first)
+    assert len(model.labels_) == len(blobs.X_train)
