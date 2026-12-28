@@ -8,12 +8,11 @@ by the following command to select the matching instructions.
 
    python -c "import metacluster; print(metacluster.__version__)"
 
-1.4.0 development branch
-------------------------
+1.4.0
+-----
 
-Install the development version using :doc:`quick_start`. The current branch
-supports Python 3.8 and newer, MEALPY 3.1 or newer, and PerMetrics 2.2 or
-newer. The API reference is generated from the installed source at build time.
+MetaCluster 1.4.0 requires Python 3.8 or newer, MEALPY 3.1 or newer and
+PerMetrics 2.2 or newer. See :doc:`quick_start` for installation instructions.
 
 * Existing center comparisons continue to work with ``execute(data)``.
   Add ``clusterers`` to compare optimizers on a new model or several models.

@@ -11,11 +11,11 @@ Use Python 3.8 or newer. Install the latest
 
    python -m pip install -U metacluster
 
-To try the 1.4.0 development branch before release, run the following command.
+To reproduce the examples for version 1.4.0, pin the package version.
 
 .. code-block:: bash
 
-   python -m pip install "git+https://github.com/thieu1995/MetaCluster.git@dev/1.4.0"
+   python -m pip install "metacluster==1.4.0"
 
 For local development, run these commands from the repository root in an isolated
 Python 3.12 environment.

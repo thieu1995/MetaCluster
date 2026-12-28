@@ -1,4 +1,4 @@
-# Version 1.4.0 (unreleased)
+# Version 1.4.0 (2026-12-28)
 
 ### 🔬 Multi-model experiments
 

@@ -31,7 +31,7 @@ clustering problem in Python
 * **Total supported datasets**: 48 datasets from Scikit learn, UCI, ELKI, KEEL...
 * **Total performance metrics**: 50 metrics in PerMetrics 2.2
 * **Total different way of detecting the K value**: >= 10 methods
-* **Documentation:** [1.4.0 development guides](https://github.com/thieu1995/MetaCluster/tree/dev/1.4.0/docs/source/pages) · [Published documentation](https://metacluster.readthedocs.io/en/latest/)
+* **Documentation:** [Stable release](https://metacluster.readthedocs.io/en/stable/) · [Latest](https://metacluster.readthedocs.io/en/latest/) · [dev/1.4.0](https://metacluster.readthedocs.io/en/dev-1.4.0/)
 * **Python versions:** >= 3.8
 * **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, matplotlib >= 3.6
 
@@ -79,7 +79,7 @@ $ python
 
 ### New in 1.4.0
 
-To try the development version, run `python -m pip install "git+https://github.com/thieu1995/MetaCluster.git@dev/1.4.0"`.
+To run these examples with version 1.4.0, use `python -m pip install "metacluster==1.4.0"`.
 
 * 🎯 Tune MiniBatchKMeans, GaussianMixture, AgglomerativeClustering, SpectralClustering and DBSCAN, or pass a scikit-learn estimator to `MhaClusteringTuner`.
 * 🧩 Learn representative samples with `MhaKMedoidsClustering` or jointly select columns and parameters with `MhaFeatureSelectionTuner`.
@@ -115,7 +115,7 @@ run.execute(
 print(run.results_.groupby(["clusterer", "optimizer"])[["SI", "DBI"]].mean())
 ```
 
-See the [comparison guide](https://github.com/thieu1995/MetaCluster/blob/dev/1.4.0/docs/source/pages/comparisons.rst) for per-model search spaces, paired seeds and CSV outputs.
+See the [comparison guide](https://metacluster.readthedocs.io/en/stable/pages/comparisons.html) for per-model search spaces, paired seeds and CSV outputs.
 
 #### Tune with cross-validation
 
@@ -158,7 +158,7 @@ print(model.best_parameters, "Noise points", (labels == -1).sum())
 ```
 
 For DBSCAN, agglomerative and spectral clustering, use `fit_predict(X)` or `labels_` on the fitted rows.
-The [examples](https://github.com/thieu1995/MetaCluster/tree/dev/1.4.0/examples) cover each training method.
+The [1.4.0 examples](https://github.com/thieu1995/MetaCluster/tree/v1.4.0/examples) cover each training method.
 
 ### Examples
 
