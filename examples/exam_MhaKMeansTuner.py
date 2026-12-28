@@ -10,7 +10,7 @@ def main():
     data.split_train_val_test(random_state=10)
     data.scale_splits(method="StandardScaler")
     tuner = MhaKMeansTuner("OriginalWOA", {"epoch": 3, "pop_size": 10}, seed=10)
-    tuner.fit(data.X_train, max_clusters=5, obj="SI", X_val=data.X_val, verbose=False)
+    tuner.fit(data, max_clusters=5, obj="SI", verbose=False)
     labels = tuner.predict(data.X_test)
     print(tuner.best_parameters, "Validation SI", tuner.best_score_)
     print("Test ARS", ClusteringMetric(y_true=data.y_test, y_pred=labels).ARS())

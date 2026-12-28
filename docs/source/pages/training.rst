@@ -46,8 +46,18 @@ For a fully unsupervised center search, omit y and specify ``n_clusters`` or
 a ``cluster_finder``. Without explicit K, available training labels determine
 K before a finder is considered.
 
-Holdouts and folds
-------------------
+Data, holdouts and folds
+------------------------
+
+Pass a ``Data`` object directly to any built-in search. An unsplit object uses
+all feature rows. After a split, predictive tuners use ``X_train`` for fitting
+and a stored ``X_val`` for selection. Transductive models, direct center and
+medoid searches only fit training rows. The cross-validation tuner creates
+folds within training rows and leaves both outer holdouts alone.
+``set_train_test(..., X_val=..., y_val=...)`` also accepts manual splits.
+Keep separate unscaled data for cross-validation. A Data object previously
+transformed by ``scale_splits`` is rejected by the CV tuner to avoid leakage.
+Array-based calls remain supported.
 
 * Use ``split_train_val_test`` for a single holdout. Both fractions refer to
   the full dataset. Optional stratification accepts the label array.

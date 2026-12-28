@@ -12,7 +12,7 @@ def main():
     model = MhaFeatureSelectionTuner(
         "OriginalGWO", {"epoch": 3, "pop_size": 12}, seed=7, estimator=GaussianMixture()
     )
-    model.fit(data.X_train, X_val=data.X_val, max_clusters=5, verbose=False)
+    model.fit(data, max_clusters=5, verbose=False)
     print("Selected columns", model.selected_features_)
     print("Components", model.best_parameters["n_components"])
     print("Test assignments", model.predict(data.X_test))

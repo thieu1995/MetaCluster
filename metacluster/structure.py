@@ -13,6 +13,7 @@ from sklearn.pipeline import make_pipeline
 from metacluster.mha_cluster import MhaClusteringTuner, _BaseSearch
 from metacluster.utils import cluster
 from metacluster.utils import mealpy_util as mu
+from metacluster.utils.data_loader import Data
 from metacluster.utils.mealpy_util import EstimatorProblem
 
 
@@ -90,6 +91,7 @@ class MhaKMedoidsClustering(_BaseSearch):
     """
 
     SUPPORT = {**_BaseSearch.SUPPORT, "obj": {"inertia": "min", **cluster.INTERNAL}}
+    default_objective = "inertia"
 
     def fit(
         self,
@@ -103,6 +105,8 @@ class MhaKMedoidsClustering(_BaseSearch):
         termination=None,
     ):
         """Learn representatives using Euclidean or Manhattan distances."""
+        if isinstance(X, Data):
+            X = X.training_data().X
         X = mu.features(X, min_samples=3)
         if not isinstance(n_clusters, Integral) or not 2 <= n_clusters < len(X):
             raise ValueError("n_clusters must be between 2 and n_samples - 1.")

@@ -33,3 +33,19 @@ def test_cv_rejects_ambiguous_validation(blobs, search):
         MhaCVClusteringTuner(**search).fit(blobs.X, X_val=blobs.X)
     with pytest.raises(ValueError, match="three"):
         MhaCVClusteringTuner(**search).fit(blobs.X[:6])
+
+
+def test_cv_data_keeps_outer_holdouts_separate(blobs, search):
+    blobs.split_train_val_test(stratify=blobs.y)
+    model = MhaCVClusteringTuner(**search, cv=3)
+    model.fit(blobs, max_clusters=4, verbose=False)
+    assert model.selection_ == "cv"
+    score = model.best_score_
+    blobs.X_val[:] = 1e5
+    blobs.X_test[:] = -1e5
+    model.fit(blobs, max_clusters=4, verbose=False)
+    assert model.best_score_ == pytest.approx(score)
+    np.testing.assert_allclose(model.best_estimator[0].mean_, blobs.X_train.mean(axis=0))
+    blobs.scale_splits()
+    with pytest.raises(ValueError, match="unscaled"):
+        model.fit(blobs, verbose=False)

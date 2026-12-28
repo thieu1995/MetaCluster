@@ -71,3 +71,38 @@ def test_bundled_datasets():
         data = get_dataset(path.stem)
         assert len(data.X) == len(data.y) > 0
         assert np.isfinite(data.X).all()
+
+
+def test_manual_validation_split_and_scaler_reset(blobs):
+    X, y = blobs.X, blobs.y
+    blobs.set_train_test(X[:30], y[:30], X[45:], y[45:], X_val=X[30:45], y_val=y[30:45])
+    assert len(blobs.training_data().X) == 30
+    np.testing.assert_array_equal(blobs.y_val, y[30:45])
+    assert blobs.scale_splits() is blobs.scaler_
+    blobs.split_train_test()
+    assert blobs.scaler_ is None
+    with pytest.raises(ValueError, match="columns"):
+        blobs.set_train_test(X[:30], X_val=X[30:, :1])
+    with pytest.raises(ValueError, match="X_val"):
+        blobs.set_train_test(X[:30], y_val=y[30:])
+
+
+def test_tuners_consume_data_without_test_leakage(blobs, search):
+    from metacluster import MhaAgglomerativeClusteringTuner, MhaGaussianMixtureTuner, MhaKMedoidsClustering
+
+    blobs.split_train_val_test(stratify=blobs.y)
+    blobs.X_test[:] = np.nan
+    model = MhaGaussianMixtureTuner(**search)
+    options = dict(max_clusters=4, verbose=False)
+    model.fit(blobs, **options)
+    assert model.selection_ == "validation"
+    reference = MhaGaussianMixtureTuner(**search).fit(blobs.X_train, X_val=blobs.X_val, **options)
+    assert model.best_parameters == reference.best_parameters
+    assert model.best_score_ == pytest.approx(reference.best_score_)
+    with pytest.raises(ValueError, match="twice"):
+        model.fit(blobs, X_val=blobs.X_val)
+    blobs.X_val[:] = np.nan
+    transductive = MhaAgglomerativeClusteringTuner(**search).fit(blobs, **options)
+    assert transductive.selection_ == "train"
+    assert len(transductive.labels_) == len(blobs.X_train)
+    assert len(MhaKMedoidsClustering(**search).fit_predict(blobs, verbose=False)) == len(blobs.X_train)

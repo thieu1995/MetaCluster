@@ -40,6 +40,7 @@ class MhaCVClusteringTuner(MhaKMeansTuner):
     unless standardize=False. The final model refits on all provided rows.
     """
 
+    selection = "cv"
     problem_class = _CVProblem
     default_objective = "SI"
 

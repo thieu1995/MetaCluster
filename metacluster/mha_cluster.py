@@ -10,6 +10,7 @@ from sklearn.cluster import KMeans, MiniBatchKMeans
 
 from metacluster.utils import cluster
 from metacluster.utils import mealpy_util as mu
+from metacluster.utils.data_loader import Data
 
 
 class _Support:
@@ -80,6 +81,11 @@ class MhaClusteringTuner(_BaseSearch):
             raise TypeError("estimator must implement get_params and fit_predict.")
         self.estimator = estimator
 
+    @property
+    def selection(self):
+        """How this estimator selects candidates when a validation split exists."""
+        return "validation" if hasattr(self.estimator, "predict") else "train"
+
     def _default_bounds(self, X, max_clusters):
         raise ValueError("Provide mealpy_bound for a custom estimator.")
 
@@ -138,10 +144,23 @@ class MhaClusteringTuner(_BaseSearch):
     ):
         """Optimize on training labels or predictions on X_val, then refit only on X.
 
-        X and X_val are feature matrices. Supply MEALPY variables in mealpy_bound
+        Pass a feature matrix or a Data object. With Data, fit on training rows
+        and use stored validation rows for predictive holdout tuning. Cross-validation
+        and transductive models select on training rows only. Test rows stay unused.
+        Supply MEALPY variables in mealpy_bound
         to replace a preset space. The optimizer minimizes or maximizes obj according
         to PerMetrics. mode, n_workers and termination are passed to MEALPY.
         """
+        if isinstance(X, Data):
+            if self.selection == "cv" and X.scaler_ is not None:
+                raise ValueError(
+                    "Pass unscaled training rows for cross-validation. Fit scalers inside folds."
+                )
+            if self.selection == "validation" and X.X_val is not None:
+                if X_val is not None:
+                    raise ValueError("Validation data supplied twice. Omit X_val when using a Data split.")
+                X_val = X.X_val
+            X = X.training_data().X
         X = mu.features(X, min_samples=3)
         if X_val is not None:
             if not hasattr(self.estimator, "predict"):
@@ -154,6 +173,7 @@ class MhaClusteringTuner(_BaseSearch):
         solution = self._solve(problem, mode, n_workers, termination)
         self.best_parameters = problem.decode_solution(solution)
         self.best_estimator, self.labels_ = problem.fit_candidate(solution)
+        self.selection_ = "train" if self.selection == "validation" and X_val is None else self.selection
         self.n_features_in_ = X.shape[1]
         return self
 
@@ -191,6 +211,7 @@ class MhaKCentersClustering(_BaseSearch):
     """Optimize center coordinates directly using training rows from a Data object."""
 
     SUPPORT = {**_BaseSearch.SUPPORT, "cluster_finder": cluster.FINDERS}
+    default_objective = "SSEI"
 
     def fit(
         self,
@@ -207,9 +228,12 @@ class MhaKCentersClustering(_BaseSearch):
         cluster.check_metric(obj)
         train = mu.training_data(data)
         k = mu.cluster_count(train, cluster_finder, self.seed, n_clusters)
+        self.cluster_finder = cluster_finder
+        return self._fit_centers(train, k, obj, verbose, mode, n_workers, termination)
+
+    def _fit_centers(self, train, k, obj, verbose, mode, n_workers, termination):
         problem = mu.KCentersClusteringProblem.create(train, k, obj, verbose)
         solution = self._solve(problem, mode, n_workers, termination)
-        self.cluster_finder = cluster_finder
         self.cluster_centers_ = np.reshape(solution, (k, train.X.shape[1]))
         self.labels_ = self.predict(train.X)
         return self

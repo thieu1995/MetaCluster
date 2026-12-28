@@ -15,7 +15,7 @@ from sklearn.utils.validation import check_consistent_length
 
 class Data:
     """
-    The structure of our supported Data class
+    Feature rows, optional labels and aligned training, validation and test splits.
 
     Parameters
     ----------
@@ -36,6 +36,7 @@ class Data:
         self.X_train, self.y_train, self.X_test, self.y_test = None, None, None, None
 
         self.X_val, self.y_val = None, None
+        self.scaler_ = None
 
     def split_train_test(
         self, test_size=0.2, train_size=None, random_state=41, shuffle=True, stratify=None, inplace=True
@@ -54,6 +55,7 @@ class Data:
             return result
         self.X_train, self.X_test, self.y_train, self.y_test = result
         self.X_val, self.y_val = None, None
+        self.scaler_ = None
 
     def _labels(self, rows):
         return None if self.y is None else np.asarray(self.y)[rows]
@@ -91,6 +93,7 @@ class Data:
         if not inplace:
             return parts
         self.X_train, self.X_val, self.X_test, self.y_train, self.y_val, self.y_test = parts
+        self.scaler_ = None
 
     def scale_splits(self, method="MinMaxScaler", **kwargs):
         """Fit one scaler on training rows and transform all available splits in place."""
@@ -100,6 +103,7 @@ class Data:
         val = None if self.X_val is None else scaler.transform(self.X_val)
         test = None if self.X_test is None else scaler.transform(self.X_test)
         self.X_train, self.X_val, self.X_test = train, val, test
+        self.scaler_ = scaler
         return scaler
 
     def training_data(self):
@@ -116,24 +120,25 @@ class Data:
             return data, scaler
         raise ValueError(f"Data class doesn't support scaling method name: {method}")
 
-    def set_train_test(self, X_train=None, y_train=None, X_test=None, y_test=None):
-        """
-        Function use to set your own X_train, y_train, X_test, y_test in case you don't want to use our split function
+    def set_train_test(self, X_train=None, y_train=None, X_test=None, y_test=None, *, X_val=None, y_val=None):
+        """Store custom splits, for example time-ordered or grouped observations.
 
-        Parameters
-        ----------
-        X_train : np.ndarray
-        y_train : np.ndarray
-        X_test : np.ndarray
-        y_test : np.ndarray
+        Training features are required. Labels are optional for every split.
         """
-        check_consistent_length(X_train, y_train)
-        check_consistent_length(X_test, y_test)
-        self.X_val, self.y_val = None, None
-        self.X_train = X_train
-        self.y_train = y_train
-        self.X_test = X_test
-        self.y_test = y_test
+        if X_train is None:
+            raise ValueError("Provide X_train for a manual split.")
+        parts = []
+        for name, X, y in (("train", X_train, y_train), ("val", X_val, y_val), ("test", X_test, y_test)):
+            if X is None and y is not None:
+                raise ValueError(f"Provide X_{name} with y_{name}.")
+            if X is not None:
+                X = np.asarray(X)
+                if X.ndim != 2 or (parts and X.shape[1] != parts[0].shape[1]):
+                    raise ValueError("All feature matrices must be 2D with the same number of columns.")
+                check_consistent_length(X, y)
+            parts.extend((X, None if y is None else np.asarray(y)))
+        self.X_train, self.y_train, self.X_val, self.y_val, self.X_test, self.y_test = parts
+        self.scaler_ = None
 
     def get_name(self):
         return self.name
