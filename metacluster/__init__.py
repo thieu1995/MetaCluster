@@ -6,6 +6,7 @@ from metacluster.metacluster import MetaCluster
 from metacluster.mha_cluster import MhaClusteringTuner, MhaKCentersClustering, MhaKMeansTuner
 from metacluster.tuners import (
     MhaAgglomerativeClusteringTuner,
+    MhaDBSCANTuner,
     MhaGaussianMixtureTuner,
     MhaMiniBatchKMeansTuner,
     MhaSpectralClusteringTuner,
@@ -14,6 +15,7 @@ from metacluster.utils.data_loader import Data, get_dataset
 from metacluster.utils.encoder import LabelEncoder
 
 __all__ = [
+    "MhaDBSCANTuner",
     "MhaSpectralClusteringTuner",
     "MhaAgglomerativeClusteringTuner",
     "MhaMiniBatchKMeansTuner",

@@ -1,6 +1,6 @@
 """Compare predictive and transductive clusterers."""
 
-from metacluster import MhaSpectralClusteringTuner, MhaAgglomerativeClusteringTuner, MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner, get_dataset
+from metacluster import MhaDBSCANTuner, MhaSpectralClusteringTuner, MhaAgglomerativeClusteringTuner, MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner, get_dataset
 
 
 def main():
@@ -14,7 +14,7 @@ def main():
 
 
     # Transductive models only label the rows they fit.
-    for tuner in (MhaAgglomerativeClusteringTuner, MhaSpectralClusteringTuner,):
+    for tuner in (MhaAgglomerativeClusteringTuner, MhaDBSCANTuner, MhaSpectralClusteringTuner,):
         model = tuner("OriginalGWO", {"epoch": 2, "pop_size": 8}, seed=7)
         labels = model.fit_predict(data.X_train, max_clusters=5, verbose=False)
         print(tuner.__name__, model.best_parameters, model.best_score_, set(labels))

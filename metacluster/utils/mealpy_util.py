@@ -99,6 +99,11 @@ class ClusteringProblem(Problem):
         groups = np.unique(labels[labels != -1])
         if len(groups) < 2 or len(groups) >= np.count_nonzero(labels != -1):
             return self.penalty
+        if self.obj_name != "DBCVI" and np.any(labels == -1):
+            inliers = labels != -1
+            X, labels = X[inliers], labels[inliers]
+            if y is not None:
+                y = y[inliers]
         evaluator = ClusteringMetric(y_true=y, y_pred=labels, X=X)
         try:
             value = getattr(evaluator, self.obj_name)(force_finite=False)
