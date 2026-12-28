@@ -33,7 +33,7 @@ clustering problem in Python
 * **Total different way of detecting the K value**: >= 10 methods
 * **Documentation:** https://metacluster.readthedocs.io/en/latest/
 * **Python versions:** >= 3.8
-* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, plotly >= 6.1.1, kaleido >= 1.0
+* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, matplotlib >= 3.6
 
 
 
@@ -192,7 +192,7 @@ model.save_convergences()
 
 As you can see, you can define different datasets and using the same model to run it. 
 Remember to set the name to your dataset, because the folder that hold your results is the name of your dataset.
-Each trial records its own seed in the CSV outputs. Static figures require Chrome or Chromium with Kaleido 1. Use `exts=(".html",)` in both plot methods for interactive HTML.
+Each trial records its own seed in the CSV outputs. Matplotlib exports PNG, PDF and SVG without Chrome. Use `exts=(".html",)` for a standalone chart with an expandable data table.
 
 
 # Support 
@@ -232,6 +232,6 @@ Each trial records its own seed in the CSV outputs. Static figures require Chrom
 7. https://elki-project.github.io/
 8. https://sci2s.ugr.es/keel/index.php
 9. https://archive.ics.uci.edu/datasets
-10. https://python-charts.com/distribution/box-plot-plotly/
-11. https://plotly.com/python/box-plots/
+10. https://matplotlib.org/stable/gallery/statistics/boxplot_demo.html
+11. https://matplotlib.org/stable/api/_as_gen/matplotlib.figure.Figure.savefig.html
 ```

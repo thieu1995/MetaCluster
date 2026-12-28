@@ -29,7 +29,7 @@
 - Integrated the PerMetrics 2.2 registry with 23 internal and 27 external scores. Unlabeled search rejects objectives requiring reference labels. Labeled experiments can still optimize external scores explicitly.
 - Penalized nonfinite or degenerate partitions in the objective's direction. DBSCAN uses DBCVI by default. Other internal scores exclude noise points.
 - Fixed elapsed time reporting, default metric selection, boxplot axis labels, single-epoch curves and comparisons with unequal convergence lengths. Repeated experiments preserve earlier CSVs in separate run directories.
-- Removed the obsolete global Kaleido setting. Added standalone HTML output. Static PNG and PDF exports with Kaleido 1 require Chrome or Chromium.
+- Replaced Plotly and Kaleido with Matplotlib, already a MEALPY dependency. Export PNG, PDF and SVG without Chrome. HTML now embeds SVG and a data table in place of Plotly zoom and hover.
 
 ### 📦 Compatibility and maintenance
 

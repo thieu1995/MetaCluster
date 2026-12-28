@@ -146,8 +146,9 @@ convergence files store arrays separated by equals signs.
    row = df.query("optimizer == 'FBIO' and obj == 'SI' and trial == 1").iloc[0]
    curve = np.fromstring(row["fitness"], sep="=")
 
-For static PNG and PDF export, Kaleido 1 needs Chrome or Chromium. HTML
-output works without a browser installation.
+Matplotlib exports PNG, PDF or SVG directly. Use ``exts=(".html",)`` for a
+self-contained SVG and expandable table of values. This replaces Plotly's
+interactive zoom and hover. No browser is needed for export.
 
 .. image:: /_static/images/boxplot-BHI-DBI.png
    :width: 46%

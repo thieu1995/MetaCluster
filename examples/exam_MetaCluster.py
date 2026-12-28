@@ -1,4 +1,4 @@
-"""Compare center optimizers and save interactive figures without a browser dependency."""
+"""Compare center optimizers and save standalone HTML figures without a browser dependency."""
 
 from metacluster import MetaCluster, get_dataset
 
