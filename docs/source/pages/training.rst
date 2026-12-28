@@ -121,19 +121,16 @@ separately. Use ``seed=None`` for nondeterministic runs.
 Repeated experiments and plots
 ------------------------------
 
-``MetaCluster.execute`` compares center searches sequentially across
-optimizers, objectives and trials. Trial seeds start at the supplied seed
-and increment modulo 2**32. Every optimizer and objective uses the same
-trial sequence. When a Data object has splits, the experiment and
-``MhaKCentersClustering.fit`` use only its training rows.
+See :doc:`comparisons` for multi-model experiments. The example below
+compares center searches with a fixed K and shared trial seeds.
 
 .. literalinclude:: ../../../examples/exam_MetaCluster.py
    :language: python
 
 Inspect ``experiment.save_path`` for the output directory. New experiments
 preserve existing results in separate run folders. The metrics CSV reports
-elapsed seconds for the optimizer and trial scores. Mean and standard
-deviation files aggregate each optimizer and objective. The labels and
+elapsed seconds for each fit and trial scores. Mean and standard
+deviation files aggregate each clusterer, optimizer and objective. The labels and
 convergence files store arrays separated by equals signs.
 
 .. code-block:: python

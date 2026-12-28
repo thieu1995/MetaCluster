@@ -1,5 +1,11 @@
 # Version 1.4.0 (unreleased)
 
+### 🔬 Multi-model experiments
+
+- Extended `MetaCluster.execute(clusterers=...)` to compare multiple MEALPY optimizers across all 11 clustering classes. Omit the argument for the original center search.
+- Added per-model fit options, paired trial seeds, a `results_` DataFrame and separate CSV summaries and plots for each model. Results distinguish the winning selection score from training or validation reporting metrics.
+- All tuners and medoid searches now accept `Data` directly. Manual splits accept validation features and labels. Cross-validation rejects previously scaled splits and never tunes on outer holdouts.
+
 ### 🎯 Clustering models
 
 - Added `MhaClusteringTuner` for cloneable scikit-learn clusterers with `fit_predict`. Each MEALPY variable names one estimator parameter. Each candidate gets a separate estimator.

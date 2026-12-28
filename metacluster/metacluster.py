@@ -1,15 +1,18 @@
-"""Repeatable comparisons of metaheuristic center optimizers."""
+"""Repeatable comparisons of metaheuristic clustering models."""
 
 import time
+from itertools import product
 from numbers import Integral
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from metacluster._comparison import CLUSTERERS, parameters, prepare_searches, report_scores
 from metacluster.mha_cluster import MhaKCentersClustering, _Support
 from metacluster.utils import cluster
 from metacluster.utils import mealpy_util as mu
+from metacluster.utils.data_loader import Data
 from metacluster.utils.io_util import write_dict_to_csv
 from metacluster.utils.visualize_util import export_boxplot_figures, export_convergence_figures
 
@@ -19,10 +22,15 @@ class MetaCluster(_Support):
 
     Pass optimizer names or instances in list_optimizer and matching dictionaries in
     list_paras. External objectives require labels and perform supervised selection.
-    Only training rows are used if the Data object has been split.
+    A Data split reserves test rows. A predictive tuner can select on validation
+    rows, while a CV tuner builds folds inside the training split.
     """
 
-    SUPPORT = {**MhaKCentersClustering.SUPPORT, "obj": cluster.METRICS}
+    SUPPORT = {
+        **MhaKCentersClustering.SUPPORT,
+        "obj": {**cluster.METRICS, "inertia": "min"},
+        "clusterer": list(CLUSTERERS),
+    }
     FILENAME_LABELS = "result_labels"
     FILENAME_METRICS = "result_metrics"
     FILENAME_METRICS_MEAN = "result_metrics_mean"
@@ -69,62 +77,121 @@ class MetaCluster(_Support):
         n_workers=None,
         termination=None,
         n_clusters=None,
+        *,
+        clusterers=None,
+        evaluation="train",
     ):
-        """Write trial labels, scores, elapsed seconds, convergence and summary CSV files.
+        """Compare every optimizer with each clusterer, objective and trial.
 
-        Trial one uses the root seed. Later trials use consecutive 32-bit seeds.
-        Existing results are preserved in place and new runs get a separate folder.
+        Parameters
+        ----------
+        data : Data
+            Features, optional labels and optional splits. Test rows remain untouched.
+        clusterers : class, instance, str, sequence or dict, optional
+            Defaults to MhaKCentersClustering. Pass a mapping from a class or
+            configured instance to its fit options for different search spaces.
+            The experiment controls the optimizer, seed, objective and execution mode.
+        evaluation : {"train", "validation"}
+            Which rows to report in result_metrics and result_labels. Selection
+            follows the individual model's fit rules regardless of this setting.
+        list_metric : sequence, optional
+            PerMetrics scores to report. Defaults to the requested objectives,
+            or SI when using model defaults or the medoid inertia objective.
+        save_path : str or Path
+            Parent directory for dataset-specific results. Existing runs are preserved.
+        cluster_finder, n_clusters : optional
+            K selection for center searches. Explicit K also applies to medoids.
+        verbose, mode, n_workers, termination : optional
+            Shared MEALPY settings. Trials and clusterers run sequentially.
+
+        Returns
+        -------
+        MetaCluster
+            The completed experiment. Access per-trial metrics through ``results_``.
         """
         if isinstance(self.n_trials, bool) or not isinstance(self.n_trials, Integral) or self.n_trials < 1:
             raise ValueError("n_trials must be a positive integer.")
+        if not isinstance(data, Data):
+            raise TypeError("Pass a Data object to execute.")
         train = mu.training_data(data)
-        models = self._optimizers()
-        objectives = self._metrics(self.list_obj, train.y is not None)
-        self.list_metric = self._metrics(
-            objectives if list_metric is None else list_metric, train.y is not None
-        )
+        if evaluation == "train":
+            X, y = train.X, train.y
+        elif evaluation == "validation" and data.X_val is not None:
+            X, y = mu.features(data.X_val, train.X.shape[1], min_samples=3), data.y_val
+        else:
+            raise ValueError("Use evaluation='train' or provide a validation split for 'validation'.")
         seed = mu.check_seed(self.seed)
         if seed is None:
             seed = int(np.random.SeedSequence().generate_state(1)[0])
-        k = mu.cluster_count(train, cluster_finder, seed, n_clusters)
         self.trial_seeds_ = [(seed + i) % 2**32 for i in range(self.n_trials)]
-        folder = Path(save_path) / train.get_name()
-        run = folder
-        index = 1
-        while any(run.glob("result_*.csv")):
-            index += 1
-            run = folder / f"run-{index}"
-        self.save_path = str(run)
-        for model in models:
-            for obj in objectives:
-                group = {"optimizer": model.get_name(), "obj": obj, "n_clusters": k}
+        optimizers = self._optimizers()
+        objectives = self.list_obj
+        if objectives is not None:
+            if not isinstance(objectives, (list, tuple, np.ndarray)) or len(objectives) == 0:
+                raise ValueError("list_obj must be a non-empty sequence or None.")
+            objectives = list(dict.fromkeys(objectives))
+        plans = prepare_searches(
+            clusterers, objectives, data, train, seed, cluster_finder, n_clusters, evaluation
+        )
+        if list_metric is None:
+            list_metric = objectives if objectives and "inertia" not in objectives else ["SI"]
+        self.list_metric = self._metrics(list_metric, y is not None)
+        self.objectives_ = list(dict.fromkeys(obj for plan in plans for obj in plan.objectives))
+        self.clusterers_ = [plan.name for plan in plans]
+        self.save_path = self._run_folder(Path(save_path) / train.get_name())
+        execution = dict(verbose=verbose, mode=mode, n_workers=n_workers, termination=termination)
+        records = []
+        summary_fields = ["n_clusters", "time_run", "best_score", "n_noise", *self.list_metric]
+        for plan in plans:
+            for optimizer, obj in product(optimizers, plan.objectives):
+                group = dict(
+                    clusterer=plan.name, optimizer=optimizer.get_name(), obj=obj, evaluation=evaluation
+                )
                 rows = []
                 for trial, trial_seed in enumerate(self.trial_seeds_, 1):
                     info = {**group, "trial": trial, "seed": trial_seed}
                     if verbose:
                         print(f"Running {info}")
-                    optimizer = mu.make_optimizer(model)
-                    problem = mu.KCentersClusteringProblem.create(train, k, obj, verbose)
                     start = time.perf_counter()
-                    best = mu.solve(optimizer, problem, trial_seed, mode, n_workers, termination)
+                    model = plan.run(data, train, optimizer, trial_seed, obj, execution)
                     elapsed = time.perf_counter() - start
-                    labels = problem.get_y_pred(train.X, best.solution)
-                    metrics = problem.get_metrics(best.solution, self.list_metric)
-                    row = {"time_run": elapsed, **metrics}
-                    rows.append(row)
-                    self._write(self.FILENAME_METRICS, {**info, **row})
-                    self._write(
-                        self.FILENAME_LABELS, {**info, "y_pred": self.HYPHEN_SYMBOL.join(map(str, labels))}
-                    )
-                    curve = self.HYPHEN_SYMBOL.join(map(str, optimizer.history.list_global_best_fit))
-                    self._write(self.FILENAME_CONVERGENCES, {**info, "fitness": curve})
+                    record = self._report_trial(model, info, X, y, elapsed)
+                    records.append(record)
+                    rows.append({key: record[key] for key in summary_fields})
                 frame = pd.DataFrame(rows)
                 self._write(self.FILENAME_METRICS_MEAN, {**group, **frame.mean().to_dict()})
                 self._write(
-                    self.FILENAME_METRICS_STD,
-                    {**group, **frame.std(ddof=1 if len(rows) > 1 else 0).to_dict()},
+                    self.FILENAME_METRICS_STD, {**group, **frame.std(ddof=int(len(rows) > 1)).to_dict()}
                 )
+        self.results_ = pd.DataFrame(records)
         return self
+
+    def _report_trial(self, model, info, X, y, elapsed):
+        labels = model.labels_ if info["evaluation"] == "train" else model.predict(X)
+        info["selection"] = getattr(model, "selection_", "train")
+        info["n_clusters"] = len(np.unique(model.labels_[model.labels_ != -1]))
+        record = {
+            **info,
+            "time_run": elapsed,
+            "best_score": model.best_score_,
+            "n_noise": int(np.count_nonzero(labels == -1)),
+            **report_scores(X, y, labels, self.list_metric),
+            "best_parameters": parameters(model),
+        }
+        self._write(self.FILENAME_METRICS, record)
+        self._write(self.FILENAME_LABELS, {**info, "y_pred": self.HYPHEN_SYMBOL.join(map(str, labels))})
+        curve = self.HYPHEN_SYMBOL.join(map(str, model.convergence))
+        self._write(self.FILENAME_CONVERGENCES, {**info, "fitness": curve})
+        return record
+
+    @staticmethod
+    def _run_folder(folder):
+        run = folder
+        index = 1
+        while any(run.glob("result_*.csv")):
+            index += 1
+            run = folder / f"run-{index}"
+        return str(run)
 
     def _write(self, filename, values):
         write_dict_to_csv(values, save_path=self.save_path, file_name=filename)
@@ -143,6 +210,16 @@ class MetaCluster(_Support):
             figure_size = (1050, 550)
         return figure_size
 
+    def _plot_groups(self, filename, file_name):
+        frame = pd.read_csv(
+            Path(self.save_path) / f"{filename}.csv",
+            dtype={"fitness": str, "optimizer": str},
+            keep_default_na=False,
+        )
+        for (clusterer, obj), group in frame.groupby(["clusterer", "obj"], sort=False):
+            prefix = file_name if len(self.clusterers_) == 1 else f"{file_name}-{clusterer}"
+            yield obj, group, f"{prefix}-{obj}"
+
     def save_boxplots(
         self,
         figure_size=None,
@@ -154,66 +231,32 @@ class MetaCluster(_Support):
         exts=(".png", ".pdf"),
         file_name="boxplot",
     ):
+        """Save separate distributions for each clusterer, objective and reporting metric.
+
+        Supply a (width, height) pair in pixels and one optional label per metric.
+        Each multi-model filename includes the clusterer class to prevent collisions.
         """
-        All boxplots figures will be saved in the same folder of: {save_path}/{dataset_name}/
-
-        Parameters
-        ----------
-        figure_size : list, tuple, np.ndarray, None, default=None
-            The size for saved figures. `None` means it will automatically set for you.
-            Or you can pass (width, height) of figure based on pixel (100px to 1500px)
-
-        xlabel : str, default="Optimizer"
-            The label for x coordinate of boxplot figures.
-
-        list_ylabel : list, tuple, np.ndarray, None, default=None
-            The label for y coordinate of boxplot figures. Each boxplot corresponding to each metric in list_metric parameter,
-            therefor, if you wish to change to y label, you need to pass a list of string represent all metrics in order of list_metric.
-            None means it will use the name of metrics as the label
-
-        title : str, default="Boxplot of comparison models"
-            The title of figures, it should be the same for all objectives since we have y coordinate already difference.
-
-        show_legend : bool, default=True
-            Show the legend or not. For boxplots we can turn on or off this option, but not for convergence chart.
-
-        show_mean_only : bool, default=False
-            You can show the mean value only or you can show all mean, std, median of the box by this parameter
-
-        exts : list, tuple, np.ndarray, default=(".png", ".pdf")
-            List of extensions of the figures. It is for multiple purposes such as latex (need ".pdf" format), word (need ".png" format).
-
-        file_name : str, default="boxplot"
-            The prefix for filenames that will be saved.
-        """
-        if type(figure_size) in (list, tuple, np.ndarray):
-            if not (len(figure_size) == 2):
-                raise ValueError(
-                    "figure size should have length of 2 indicate width and height of the figure."
-                )
-        else:
+        if figure_size is None:
             figure_size = self._get_figure_size(len(self.list_optimizer))
-        if type(list_ylabel) in (list, tuple, np.ndarray):
-            if len(list_ylabel) != len(self.list_metric):
-                raise ValueError("list_ylabel should have the same length as list_metric.")
-        else:
-            list_ylabel = self.list_metric.copy()
-        for idx_metric, metric in enumerate(self.list_metric):
-            df = pd.read_csv(
-                f"{self.save_path}/{self.FILENAME_METRICS}.csv", usecols=["optimizer", "obj", metric]
-            )
-            for idx_obj, obj in enumerate(self.list_obj):
-                df_draw = df[df["obj"] == obj][["optimizer", metric]]
+        if len(figure_size) != 2:
+            raise ValueError("figure_size must contain width and height.")
+        labels = self.list_metric if list_ylabel is None else list_ylabel
+        if len(labels) != len(self.list_metric):
+            raise ValueError("list_ylabel should have the same length as list_metric.")
+        for _, group, prefix in self._plot_groups(self.FILENAME_METRICS, file_name):
+            for metric, label in zip(self.list_metric, labels):
+                df = group[["optimizer", metric]].copy()
+                df[metric] = pd.to_numeric(df[metric])
                 export_boxplot_figures(
-                    df_draw,
+                    df,
                     figure_size=figure_size,
                     xlabel=xlabel,
-                    ylabel=f"{list_ylabel[idx_metric]} value",
+                    ylabel=f"{label} value",
                     title=title,
                     show_legend=show_legend,
                     show_mean_only=show_mean_only,
                     exts=exts,
-                    file_name=f"{file_name}-{obj}-{metric}",
+                    file_name=f"{prefix}-{metric}",
                     save_path=self.save_path,
                 )
 
@@ -226,89 +269,43 @@ class MetaCluster(_Support):
         exts=(".png", ".pdf"),
         file_name="convergence",
     ):
-        """
-        All convergence figures will be saved in the same folder of: {save_path}/{dataset_name}/
-
-        Parameters
-        ----------
-        figure_size : list, tuple, np.ndarray, None, default=None
-            The size for saved figures. `None` means it will automatically set for you.
-            Or you can pass (width, height) of figure based on pixel (100px to 1500px)
-
-        xlabel : str, default="Optimizer"
-            The label for x coordinate of convergence figures.
-
-        list_ylabel : list, tuple, np.ndarray, None, default=None
-            The label for y coordinate of convergence figures. Each convergence corresponding to each objective in list_obj,
-            therefor, if you wish to change to y label, you need to pass a list of string represent all objectives in order of list_obj.
-            None means it will use the name of objectives as the label
-
-        title : str, default="Convergence chart of comparison models"
-            The title of figures, it should be the same for all objectives since we have y coordinate already difference.
-
-        exts : list, tuple, np.ndarray, default=(".png", ".pdf")
-            List of extensions of the figures. It is for multiple purposes such as latex (need ".pdf" format), word (need ".png" format).
-
-        file_name : str, default="convergence"
-            The prefix for filenames that will be saved.
-        """
-        if type(figure_size) in (list, tuple, np.ndarray):
-            if not (len(figure_size) == 2):
-                raise ValueError(
-                    "figure size should have length of 2 indicate width and height of the figure."
+        """Plot each trial and the mean of available curves per clusterer and objective."""
+        if figure_size is None:
+            figure_size = (850 if len(self.list_optimizer) >= 7 else 700, 500)
+        if len(figure_size) != 2:
+            raise ValueError("figure_size must contain width and height.")
+        labels = self.objectives_ if list_ylabel is None else list_ylabel
+        if len(labels) != len(self.objectives_):
+            raise ValueError("list_ylabel should have the same length as the objectives.")
+        names = dict(zip(self.objectives_, labels))
+        for obj, group, prefix in self._plot_groups(self.FILENAME_CONVERGENCES, file_name):
+            curves = []
+            for trial, rows in group.groupby("trial", sort=False):
+                frame = pd.DataFrame(
+                    {
+                        row.optimizer: pd.Series(row.fitness.split(self.HYPHEN_SYMBOL), dtype=float)
+                        for row in rows.itertuples()
+                    }
                 )
-        else:
-            figure_size = (700, 500)
-            if len(self.list_optimizer) >= 7:
-                figure_size = (850, 550)
-        if type(list_ylabel) in (list, tuple, np.ndarray):
-            if not (len(list_ylabel) == len(self.list_obj)):
-                raise ValueError("list_ylabel should have the same length as list_obj.")
-        else:
-            list_ylabel = self.list_obj.copy()
-        df = pd.read_csv(
-            f"{self.save_path}/{self.FILENAME_CONVERGENCES}.csv",
-            usecols=["optimizer", "obj", "trial", "fitness"],
-            dtype={"fitness": str},
-        )
-        for idx_obj, obj in enumerate(self.list_obj):
-            ## Draw convergence for single trial
-            for idx_trial, trial in enumerate(range(self.n_trials)):
-                df_draw = df[(df["obj"] == obj) & (df["trial"] == trial + 1)][["optimizer", "fitness"]]
-                df_draw = df_draw.set_index("optimizer")
-                dict_draw = df_draw.to_dict()["fitness"]
-                for key, value in dict_draw.items():
-                    dict_draw[key] = pd.Series(value.split(self.HYPHEN_SYMBOL), dtype=float)
-                df_draw = pd.DataFrame(dict_draw)
+                curves.append(frame)
                 export_convergence_figures(
-                    df_draw,
+                    frame,
                     figure_size=figure_size,
                     xlabel=xlabel,
-                    ylabel=f"{list_ylabel[idx_obj]} fitness value",
+                    ylabel=f"{names[obj]} fitness value",
                     title=title,
                     exts=exts,
-                    file_name=f"{file_name}-{obj}-{trial + 1}",
+                    file_name=f"{prefix}-{trial}",
                     save_path=self.save_path,
                 )
-            ## Draw mean convergence of all trials
-            df_draw = df[df["obj"] == obj][["optimizer", "fitness"]]
-            mylist = df_draw.values.tolist()
-            dict_mean = {}
-            for idx, item in enumerate(mylist):
-                if item[0] in dict_mean:
-                    dict_mean[item[0]].append(np.array(item[1].split(self.HYPHEN_SYMBOL), dtype=float))
-                else:
-                    dict_mean[item[0]] = [np.array(item[1].split(self.HYPHEN_SYMBOL), dtype=float)]
-            for key, value in dict_mean.items():
-                dict_mean[key] = pd.DataFrame(value).mean(axis=0)
-            df_draw = pd.DataFrame(dict_mean)
+            mean = pd.concat(curves).groupby(level=0).mean()
             export_convergence_figures(
-                df_draw,
+                mean,
                 figure_size=figure_size,
                 xlabel=xlabel,
-                ylabel=f"Average {obj} value",
+                ylabel=f"Average {names[obj]} value",
                 title=title,
                 exts=exts,
-                file_name=f"{file_name}-{obj}-mean",
+                file_name=f"{prefix}-mean",
                 save_path=self.save_path,
             )

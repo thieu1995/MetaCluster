@@ -22,6 +22,7 @@ representative rows and feature subsets.
 
    pages/quick_start
    pages/training
+   pages/comparisons
    pages/metacluster
    pages/support
 
