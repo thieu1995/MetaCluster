@@ -1,6 +1,6 @@
-"""Compare preset estimators with prediction on unseen rows."""
+"""Compare predictive and transductive clusterers."""
 
-from metacluster import MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner, get_dataset
+from metacluster import MhaAgglomerativeClusteringTuner, MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner, get_dataset
 
 
 def main():
@@ -11,6 +11,13 @@ def main():
         model = tuner("OriginalGWO", {"epoch": 2, "pop_size": 8}, seed=7)
         model.fit(data.X_train, X_val=data.X_val, max_clusters=5, verbose=False)
         print(tuner.__name__, model.best_parameters, model.best_score_, model.predict(data.X_test))
+
+
+    # Transductive models only label the rows they fit.
+    for tuner in (MhaAgglomerativeClusteringTuner,):
+        model = tuner("OriginalGWO", {"epoch": 2, "pop_size": 8}, seed=7)
+        labels = model.fit_predict(data.X_train, max_clusters=5, verbose=False)
+        print(tuner.__name__, model.best_parameters, model.best_score_, set(labels))
 
 
 if __name__ == "__main__":
