@@ -4,7 +4,7 @@ __version__ = "1.4.0"
 
 from metacluster.metacluster import MetaCluster
 from metacluster.mha_cluster import MhaClusteringTuner, MhaKCentersClustering, MhaKMeansTuner
-from metacluster.structure import MhaFeatureSelectionTuner
+from metacluster.structure import MhaFeatureSelectionTuner, MhaKMedoidsClustering
 from metacluster.tuners import (
     MhaAgglomerativeClusteringTuner,
     MhaDBSCANTuner,
@@ -16,6 +16,7 @@ from metacluster.utils.data_loader import Data, get_dataset
 from metacluster.utils.encoder import LabelEncoder
 
 __all__ = [
+    "MhaKMedoidsClustering",
     "MhaFeatureSelectionTuner",
     "MhaDBSCANTuner",
     "MhaSpectralClusteringTuner",

@@ -4,7 +4,7 @@ from mealpy import IntegerVar
 from permetrics import ClusteringMetric
 from sklearn.mixture import GaussianMixture
 
-from metacluster import MhaFeatureSelectionTuner
+from metacluster import MhaFeatureSelectionTuner, MhaKMedoidsClustering
 
 
 def test_feature_pipeline_uses_train_columns_on_holdout(blobs, search):
@@ -30,3 +30,21 @@ def test_single_column_feature_search(blobs, search):
     model.fit(blobs.X[:, :1], bound, verbose=False)
     assert model.selected_features_.tolist() == [0]
     assert len(model.predict(blobs.X[:, :1])) == len(blobs.X)
+
+
+@pytest.mark.parametrize("metric", ["euclidean", "manhattan"])
+def test_medoids_are_unique_and_reproducible(blobs, search, metric):
+    X = np.repeat(blobs.X[:15], 2, axis=0)
+    model = MhaKMedoidsClustering(**search)
+    options = dict(n_clusters=3, metric=metric, verbose=False)
+    labels = model.fit_predict(X, **options)
+    np.testing.assert_array_equal(model.cluster_centers_, X[model.medoid_indices_])
+    assert len(np.unique(model.cluster_centers_, axis=0)) == 3
+    dist = np.linalg.norm(X - model.cluster_centers_[labels], ord=1 if metric == "manhattan" else 2, axis=1)
+    assert model.best_score_ == pytest.approx(dist.sum())
+    assert model.inertia_ == pytest.approx(model.best_score_)
+    np.testing.assert_array_equal(labels, model.fit_predict(X, **options))
+    model.fit(X, obj="SI", **options)
+    assert model.best_score_ == pytest.approx(ClusteringMetric(X=X, y_pred=model.labels_).SI())
+    with pytest.raises(ValueError, match="distinct"):
+        model.fit(np.ones((5, 2)), **options)
