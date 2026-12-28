@@ -3,12 +3,13 @@
 from numbers import Integral
 
 import numpy as np
+from mealpy import CategoricalVar, IntegerVar, StringVar
 from mealpy.utils.space import BaseVar
 from sklearn.base import clone
-from sklearn.cluster import KMeans
-from mealpy import CategoricalVar, IntegerVar, StringVar
+from sklearn.cluster import KMeans, MiniBatchKMeans
 
-from metacluster.utils import cluster, mealpy_util as mu
+from metacluster.utils import cluster
+from metacluster.utils import mealpy_util as mu
 
 
 class _Support:
@@ -73,7 +74,8 @@ class MhaClusteringTuner(_BaseSearch):
     def __init__(self, optimizer="OriginalGWO", optimizer_paras=None, seed=20, *, estimator=None):
         super().__init__(optimizer, optimizer_paras, seed)
         if estimator is None and self.estimator_class is not None:
-            estimator = self.estimator_class()
+            kwargs = {"n_init": "auto"} if self.estimator_class in (KMeans, MiniBatchKMeans) else {}
+            estimator = self.estimator_class(**kwargs)
         if not hasattr(estimator, "fit_predict") or not hasattr(estimator, "get_params"):
             raise TypeError("estimator must implement get_params and fit_predict.")
         self.estimator = estimator

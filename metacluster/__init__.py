@@ -14,8 +14,10 @@ from metacluster.tuners import (
 )
 from metacluster.utils.data_loader import Data, get_dataset
 from metacluster.utils.encoder import LabelEncoder
+from metacluster.validation import MhaCVClusteringTuner
 
 __all__ = [
+    "MhaCVClusteringTuner",
     "MhaKMedoidsClustering",
     "MhaFeatureSelectionTuner",
     "MhaDBSCANTuner",

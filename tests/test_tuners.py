@@ -9,7 +9,7 @@ from metacluster import MhaClusteringTuner, MhaKMeansTuner
 
 def test_generic_validation_and_refit(blobs, search):
     blobs.split_train_val_test(stratify=blobs.y)
-    original = MiniBatchKMeans(batch_size=12)
+    original = MiniBatchKMeans(batch_size=12, n_init="auto")
     model = MhaClusteringTuner(**search, estimator=original)
     bound = IntegerVar(lb=2, ub=4, name="n_clusters")
     model.fit(blobs.X_train, bound, X_val=blobs.X_val, verbose=False)
@@ -35,7 +35,7 @@ def test_kmeans_api_and_repeatability(blobs, search, mode, workers):
 
 
 def test_bound_errors(blobs, search):
-    model = MhaClusteringTuner(**search, estimator=KMeans())
+    model = MhaClusteringTuner(**search, estimator=KMeans(n_init="auto"))
     with pytest.raises(ValueError, match="mealpy_bound"):
         model.fit(blobs.X)
     with pytest.raises(ValueError, match="Unknown estimator"):
