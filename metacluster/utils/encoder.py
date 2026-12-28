@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-# Created by "Thieu" at 13:58, 09/05/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+# Created by "Thieu" at 13:58, 09/05/2023 ----------%
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import numpy as np
@@ -20,31 +20,35 @@ class LabelEncoder:
         """
         Fit label encoder to a given set of labels.
 
-        Parameters:
+        Parameters
         -----------
         y : array-like
             Labels to encode.
         """
         self.unique_labels = np.unique(y)
         self.label_to_index = {label: i for i, label in enumerate(self.unique_labels)}
+        return self
 
     def transform(self, y):
         """
         Transform labels to encoded integer labels.
 
-        Parameters:
+        Parameters
         -----------
         y : array-like
             Labels to encode.
 
-        Returns:
+        Returns
         --------
         encoded_labels : array-like
             Encoded integer labels.
         """
         if self.unique_labels is None:
             raise ValueError("Label encoder has not been fit yet.")
-        return np.array([self.label_to_index[label] for label in y])
+        try:
+            return np.array([self.label_to_index[label] for label in y], dtype=int)
+        except KeyError as error:
+            raise ValueError(f"Unknown label {error.args[0]!r}.") from error
 
     def fit_transform(self, y):
         """Fit label encoder and return encoded labels.
@@ -66,16 +70,18 @@ class LabelEncoder:
         """
         Transform integer labels to original labels.
 
-        Parameters:
+        Parameters
         -----------
         y : array-like
             Encoded integer labels.
 
-        Returns:
+        Returns
         --------
         original_labels : array-like
             Original labels.
         """
         if self.unique_labels is None:
             raise ValueError("Label encoder has not been fit yet.")
-        return np.array([self.unique_labels[i] if i in self.label_to_index.values() else "unknown" for i in y])
+        return np.array(
+            [self.unique_labels[i] if i in self.label_to_index.values() else "unknown" for i in y]
+        )

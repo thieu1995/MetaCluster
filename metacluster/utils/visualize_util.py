@@ -1,144 +1,129 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 17:17, 31/07/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Headless Matplotlib exports for benchmark reports."""
 
-import pandas as pd
-import plotly.express as px
-import plotly.io as pio
+from html import escape
+from io import StringIO
+from pathlib import Path
 
-pio.kaleido.scope.mathjax = None
+import numpy as np
 
 
-def export_boxplot_figures(df, figure_size=(500, 600), xlabel="Optimizer", ylabel=None, title="Boxplot of comparison models",
-                           show_legend=True, show_mean_only=False, exts=(".png", ".pdf"), file_name="boxplot", save_path="history"):
+def _axes(figure_size, title, xlabel, ylabel):
+    # Avoid pyplot and leave the caller's interactive backend and open figures alone.
+    from matplotlib.figure import Figure
+
+    width, height = figure_size
+    fig = Figure(figsize=(width / 100, height / 100), dpi=100, layout="constrained")
+    ax = fig.subplots()
+    ax.set(title=title or "", xlabel=xlabel or "", ylabel=ylabel or "")
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="#e2e8f0", linewidth=0.8)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.ticklabel_format(axis="y", style="sci", scilimits=(-4, 5))
+    return fig, ax
+
+
+def _save_figure(fig, data, save_path, file_name, exts):
+    folder = Path(save_path)
+    folder.mkdir(parents=True, exist_ok=True)
+    for ext in exts:
+        path = folder / f"{file_name}{ext}"
+        if ext == ".html":
+            buffer = StringIO()
+            fig.savefig(buffer, format="svg")
+            svg = buffer.getvalue()
+            title = escape(str(file_name))
+            path.write_text(
+                f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
+                "<style>body{font:16px system-ui;margin:2rem;color:#1e293b}svg{max-width:100%;height:auto}"
+                "summary{cursor:pointer}th,td{padding:.3rem .6rem}</style>"
+                f"<main>{svg[svg.index('<svg') :]}<details><summary>View data</summary>"
+                f"{data.to_html(index=False, border=0, escape=True)}</details></main></html>",
+                encoding="utf-8",
+            )
+        else:
+            fig.savefig(path)
+
+
+def export_boxplot_figures(
+    df,
+    figure_size=(500, 600),
+    xlabel="Optimizer",
+    ylabel=None,
+    title="Boxplot of comparison models",
+    show_legend=True,
+    show_mean_only=False,
+    exts=(".png", ".pdf"),
+    file_name="boxplot",
+    save_path="history",
+):
+    """Plot trial distributions grouped by optimizer. The diamond marks the mean.
+
+    Unless show_mean_only is set, also draw a one-standard-deviation interval.
+    HTML embeds an SVG and an expandable data table.
     """
-    Parameters
-    ----------
-    df : pd.DataFrame
-        The format of df parameter:
-            optimizer	DBI
-            FBIO	    1.18145
-            FBIO	    1.1815
-            GWO	        1.18145
-            GWO	        1.18153
-            FBIO	    1.18147
-            FBIO	    1.18145
-            GWO	        1.18137
+    from matplotlib import colormaps
 
-    figure_size : list, tuple, np.ndarray, None; default=None
-        The size for saved figures. `None` means it will automatically set for you.
-        Or you can pass (width, height) of figure based on pixel (100px to 1500px)
-
-    xlabel : str; default="Optimizer"
-        The label for x coordinate of boxplot figures.
-
-    ylabel : str; default=None
-        The label for y coordinate of boxplot figures.
-
-    title : str; default="Boxplot of comparison models"
-        The title of figures, it should be the same for all objectives since we have y coordinate already difference.
-
-    show_legend : bool; default=True
-        Show the legend or not. For boxplots we can turn on or off this option, but not for convergence chart.
-
-    show_mean_only : bool; default=False
-        You can show the mean value only or you can show all mean, std, median of the box by this parameter
-
-    exts : list, tuple, np.ndarray; default=(".png", ".pdf")
-        List of extensions of the figures. It is for multiple purposes such as latex (need ".pdf" format), word (need ".png" format).
-
-    file_name : str; default="boxplot"
-        The prefix for filenames that will be saved.
-
-    save_path : str; default="history"
-        The path to save the figure
-    """
-    yaxis = dict(nticks=8)
-    if abs(df.iloc[0][-1]) > 1e5 or abs(df.iloc[0][-1]) < 1e-5:
-        yaxis = dict(tickformat=".2e", exponentformat="power", showexponent="first")
-    if xlabel is None:
-        xlabel = ""
-    if ylabel is None:
-        ylabel = ""
-    if title is None:
-        title = ""
-    boxmean = True if show_mean_only else "sd"
-    col_name = list(df.columns)[-1]
-    if ylabel is None:
-        ylabel = col_name
-    fig = px.box(df, x="optimizer", y=col_name, color="optimizer",
-                 labels={'optimizer': xlabel, col_name: ylabel})
-    fig.update_traces(boxmean=boxmean)  # boxmean=True if want to show mean only
-    fig.update_layout(width=figure_size[0], height=figure_size[1],
-                      margin=dict(l=25, r=20, t=40, b=20), showlegend=show_legend,
-                      title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
-                      font=dict(size=15), yaxis=yaxis)
-    for idx, ext in enumerate(exts):
-        fig.write_image(f"{save_path}/{file_name}{ext}")
+    column = df.columns[-1]
+    fig, ax = _axes(figure_size, title, xlabel, column if ylabel is None else ylabel)
+    groups = df.groupby("optimizer", sort=False)
+    names = []
+    for pos, (name, group) in enumerate(groups, 1):
+        names.append(str(name))
+        values = group[column].dropna().to_numpy(dtype=float)
+        if not len(values):
+            continue
+        color = colormaps["tab10"]((pos - 1) % 10)
+        artists = ax.boxplot(
+            values,
+            positions=[pos],
+            widths=0.55,
+            patch_artist=True,
+            manage_ticks=False,
+            boxprops={"facecolor": color, "alpha": 0.6},
+            medianprops={"color": "#172554"},
+        )
+        artists["boxes"][0].set_label(str(name))
+        ax.errorbar(
+            pos,
+            values.mean(),
+            yerr=None if show_mean_only else values.std(),
+            fmt="D",
+            markersize=4,
+            color="#0f172a",
+            capsize=4,
+        )
+    ax.set_xticks(
+        range(1, len(names) + 1),
+        names,
+        rotation=25 if len(names) > 3 or any(len(n) > 10 for n in names) else 0,
+    )
+    if show_legend and ax.get_legend_handles_labels()[0]:
+        ax.legend(frameon=False, fontsize="small")
+    _save_figure(fig, df, save_path, file_name, exts)
 
 
-def export_convergence_figures(df, figure_size=(500, 600), xlabel="Epoch", ylabel="Fitness value", title="Convergence chart of comparison models",
-                               legend_name="Optimizer", exts=(".png", ".pdf"), file_name="convergence", save_path="history"):
-    """
-    Parameters
-    ----------
-    df : pd.DataFrame
-        The format of df parameter:
-            FBIO	    GWO
-            62.62501039	62.72457583
-            62.62085777	62.71386468
-            62.62085777	62.71386468
-            62.62085777	62.71386468
-            62.62085777	62.66383109
-            62.62085777	62.66310589
+def export_convergence_figures(
+    df,
+    figure_size=(500, 600),
+    xlabel="Epoch",
+    ylabel="Fitness value",
+    title="Convergence chart of comparison models",
+    legend_name="Optimizer",
+    exts=(".png", ".pdf"),
+    file_name="convergence",
+    save_path="history",
+):
+    """Draw one curve per optimizer, using one-based epochs and preserving early stops."""
+    from matplotlib.ticker import MaxNLocator
 
-    figure_size : list, tuple, np.ndarray, None; default=None
-            The size for saved figures. `None` means it will automatically set for you.
-            Or you can pass (width, height) of figure based on pixel (100px to 1500px)
-
-    xlabel : str; default="Optimizer"
-            The label for x coordinate of convergence figures.
-
-    ylabel : str; default=None
-        The label for y coordinate of boxplot figures.
-
-    title : str; default="Convergence chart of comparison models"
-        The title of figures, it should be the same for all objectives since we have y coordinate already difference.
-
-    legend_name : str; default="Optimizer"
-        Set the name for the legend.
-
-    exts : list, tuple, np.ndarray; default=(".png", ".pdf")
-        List of extensions of the figures. It is for multiple purposes such as latex (need ".pdf" format), word (need ".png" format).
-
-    file_name : str; default="convergence"
-        The prefix for filenames that will be saved.
-
-    save_path : str; default="history"
-        The path to save the figure
-    """
-    yaxis = dict(nticks=8)
-    if abs(df.iloc[0][-1]) > 1e5 or abs(df.iloc[0][-1]) < 1e-5:
-        yaxis = dict(tickformat=".2e", exponentformat="power", showexponent="first")
-    if xlabel is None:
-        xlabel = ""
-    if ylabel is None:
-        ylabel = ""
-    if title is None:
-        title = ""
-    if legend_name is None:
-        legend_name = "Optimizer"
-    # Melt the DataFrame to convert it from wide to long format
-    df = df.reset_index()
-    df_long = pd.melt(df, id_vars='index', var_name='Column', value_name='Value')
-    # Define the line chart using Plotly Express
-    fig = px.line(df_long, x='index', y='Value', color='Column',
-                  labels={'index': xlabel, 'Value': ylabel, 'Column': legend_name})
-    fig.update_layout(width=figure_size[0], height=figure_size[1],
-                      margin=dict(l=25, r=20, t=40, b=20), showlegend=True,
-                      title={'text': title, 'x': 0.5, 'xanchor': 'center', 'yanchor': 'top'},
-                      font=dict(size=15), yaxis=yaxis)
-    for idx, ext in enumerate(exts):
-        fig.write_image(f"{save_path}/{file_name}{ext}")
+    fig, ax = _axes(figure_size, title, xlabel, ylabel)
+    epochs = np.arange(1, len(df) + 1)
+    for name in df:
+        series = df[name]
+        ax.plot(epochs, series, label=str(name), marker="o" if series.count() == 1 else None)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.legend(title=legend_name, frameon=False, fontsize="small")
+    table = df.copy()
+    table.insert(0, "Epoch", epochs, allow_duplicates=True)
+    _save_figure(fig, table, save_path, file_name, exts)

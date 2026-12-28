@@ -1,29 +1,17 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 10:15, 26/08/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Estimate K from features alone, without training or test labels."""
 
-from metacluster import get_dataset, MetaCluster
-import time
+from metacluster import Data, MhaKCentersClustering, get_dataset
 
-MetaCluster.get_support("cluster_finder")
 
-data = get_dataset("aniso")
-data.X, scaler = data.scale(data.X, method="MinMaxScaler", feature_range=(0, 1))
-data.y = None
+def main():
+    data = Data(get_dataset("Iris").X)
+    data.split_train_test(random_state=7)
+    data.scale_splits()
+    model = MhaKCentersClustering("OriginalWOA", {"epoch": 3, "pop_size": 10}, seed=7)
+    model.fit(data, cluster_finder="silhouette", verbose=False)
+    print("Estimated K", len(model.cluster_centers_))
+    print("Test assignments", model.predict(data.X_test))
 
-list_optimizer = ["OriginalWOA", "OriginalTLO", ]
-list_paras = [
-    {"name": "WOA", "epoch": 10, "pop_size": 30},
-    {"name": "TLO", "epoch": 10, "pop_size": 30},
-]
-list_obj = ["BHI"]
-list_metric = ["BRI", "DBI", "DRI"]
 
-time_run = time.perf_counter()
-model = MetaCluster(list_optimizer=list_optimizer, list_paras=list_paras, list_obj=list_obj, n_trials=2, seed=10)
-model.execute(data=data, cluster_finder="all_majority", list_metric=list_metric, save_path="history", verbose=False)
-model.save_boxplots()
-model.save_convergences()
-print(f"Time process: {time.perf_counter() - time_run} seconds")
+if __name__ == "__main__":
+    main()

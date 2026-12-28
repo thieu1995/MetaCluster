@@ -2,7 +2,15 @@
 Citation Request
 ================
 
-Please include these citations if you plan to use this library:::
+The `MetaCluster software DOI <https://doi.org/10.5281/zenodo.8214539>`_
+identifies all archived releases. Its destination follows the latest
+archived release and can differ from the development branch.
+
+The `MetaCluster paper <https://doi.org/10.1016/j.softx.2023.101597>`_ and
+`MEALPY paper <https://doi.org/10.1016/j.sysarc.2023.102871>`_ have separate
+publication DOIs.
+
+.. code-block:: bibtex
 
 	@article{VanThieu2023,
 	  author = {Van Thieu,  Nguyen and Oliva,  Diego and Pérez-Cisneros,  Marco},
@@ -36,31 +44,22 @@ Important links
 * Notable changes log: https://github.com/thieu1995/metacluster/blob/master/ChangeLog.md
 * Official chat group: https://t.me/+fRVCJGuGJg1mNDg1
 
-* This project also related to our another projects which are optimization and machine learning. Check it here:
-    * https://github.com/thieu1995/metaheuristics
-    * https://github.com/thieu1995/mealpy
-    * https://github.com/thieu1995/mafese
-    * https://github.com/thieu1995/pfevaluator
-    * https://github.com/thieu1995/opfunu
-    * https://github.com/thieu1995/enoppy
-    * https://github.com/thieu1995/permetrics
-	* https://github.com/thieu1995/IntelELM
-	* https://github.com/thieu1995/MetaPerceptron
-	* https://github.com/thieu1995/GrafoRVFL
-    * https://github.com/aiir-team
+Related optimization and machine learning projects
+
+* https://github.com/thieu1995/metaheuristics
+* https://github.com/thieu1995/mealpy
+* https://github.com/thieu1995/mafese
+* https://github.com/thieu1995/pfevaluator
+* https://github.com/thieu1995/opfunu
+* https://github.com/thieu1995/enoppy
+* https://github.com/thieu1995/permetrics
+* https://github.com/thieu1995/IntelELM
+* https://github.com/thieu1995/MetaPerceptron
+* https://github.com/thieu1995/GrafoRVFL
+* https://github.com/aiir-team
 
 =======
 License
 =======
 
 The project is licensed under GNU General Public License (GPL) V3 license.
-
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
