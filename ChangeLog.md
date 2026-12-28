@@ -37,6 +37,11 @@
 - Fixed elapsed time reporting, default metric selection, boxplot axis labels, single-epoch curves and comparisons with unequal convergence lengths. Repeated experiments preserve earlier CSVs in separate run directories.
 - Replaced Plotly and Kaleido with Matplotlib, already a MEALPY dependency. Export PNG, PDF and SVG without Chrome. HTML now embeds SVG and a data table in place of Plotly zoom and hover.
 
+### 📚 Documentation and citations
+
+- Added migration notes for 1.2.0, 1.3.0 and 1.4.0, runnable README examples and a downloadable HTML documentation artifact for each successful CI build.
+- Distinguished the Zenodo concept DOI for the software from the SoftwareX paper DOI. Updated the citation file to Citation File Format 1.2.0.
+
 ### 📦 Compatibility and maintenance
 
 - Raised the Python minimum to 3.8, MEALPY to 3.1.0, PerMetrics to 2.2.0 and scikit-learn to 1.3.2. Removed the NumPy 1.26 cap and aligned visualization dependencies.

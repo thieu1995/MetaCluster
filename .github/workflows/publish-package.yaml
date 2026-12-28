@@ -63,6 +63,12 @@ jobs:
           ruff check metacluster examples tests
           ruff format --check metacluster examples tests
           python -m sphinx -W -b html docs/source docs/build/html
+      - name: Save versioned HTML documentation
+        uses: actions/upload-artifact@v7
+        with:
+          name: documentation-html
+          path: docs/build/html/
+          if-no-files-found: error
       - name: Build and verify distributions
         run: |
           python -m build

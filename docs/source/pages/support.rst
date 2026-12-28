@@ -2,7 +2,15 @@
 Citation Request
 ================
 
-Please include these citations if you plan to use this library::
+The `MetaCluster software DOI <https://doi.org/10.5281/zenodo.8214539>`_
+identifies all archived releases. Its destination follows the latest
+archived release and can differ from the development branch.
+
+The `MetaCluster paper <https://doi.org/10.1016/j.softx.2023.101597>`_ and
+`MEALPY paper <https://doi.org/10.1016/j.sysarc.2023.102871>`_ have separate
+publication DOIs.
+
+.. code-block:: bibtex
 
 	@article{VanThieu2023,
 	  author = {Van Thieu,  Nguyen and Oliva,  Diego and Pérez-Cisneros,  Marco},

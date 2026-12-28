@@ -17,7 +17,7 @@
 [![Chat](https://img.shields.io/badge/Chat-on%20Telegram-blue)](https://t.me/+fRVCJGuGJg1mNDg1)
 ![GitHub contributors](https://img.shields.io/github/contributors/thieu1995/metacluster.svg)
 [![GitTutorial](https://img.shields.io/badge/PR-Welcome-%23FF8300.svg?)](https://git-scm.com/book/en/v2/GitHub-Contributing-to-a-Project)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8214539-blue?logo=zenodo)](https://doi.org/10.5281/zenodo.8214539)
+[![Software DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8214539-blue?logo=zenodo)](https://doi.org/10.5281/zenodo.8214539)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/thieu1995/MetaCluster/blob/master/LICENSE)
 
 
@@ -31,7 +31,7 @@ clustering problem in Python
 * **Total supported datasets**: 48 datasets from Scikit learn, UCI, ELKI, KEEL...
 * **Total performance metrics**: 50 metrics in PerMetrics 2.2
 * **Total different way of detecting the K value**: >= 10 methods
-* **Documentation:** https://metacluster.readthedocs.io/en/latest/
+* **Documentation:** [1.4.0 development guides](https://github.com/thieu1995/MetaCluster/tree/dev/1.4.0/docs/source/pages) · [Published documentation](https://metacluster.readthedocs.io/en/latest/)
 * **Python versions:** >= 3.8
 * **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, matplotlib >= 3.6
 
@@ -39,7 +39,7 @@ clustering problem in Python
 
 # Citation Request
 
-Please include these citations if you plan to use this library:
+Cite the [MetaCluster paper](https://doi.org/10.1016/j.softx.2023.101597) and the [MEALPY paper](https://doi.org/10.1016/j.sysarc.2023.102871). The [Zenodo software DOI](https://doi.org/10.5281/zenodo.8214539) covers all archived MetaCluster releases.
 
 ```code
 @article{VanThieu2023,
@@ -85,6 +85,8 @@ To try the development version, run `python -m pip install "git+https://github.c
 * 🧩 Learn representative samples with `MhaKMedoidsClustering` or jointly select columns and parameters with `MhaFeatureSelectionTuner`.
 * 🧪 Use `MhaCVClusteringTuner` for fold-wise validation or pass a validation set to a predictive tuner.
 
+#### Select Gaussian mixture parameters on validation rows
+
 ```python
 from metacluster import MhaGaussianMixtureTuner, get_dataset
 
@@ -92,8 +94,67 @@ data = get_dataset("Iris")
 data.split_train_val_test(random_state=7)
 data.scale_splits(method="StandardScaler")
 model = MhaGaussianMixtureTuner("OriginalGWO", {"epoch": 3, "pop_size": 10}, seed=7)
-model.fit(data.X_train, X_val=data.X_val, max_clusters=5, obj="SI", verbose=False)
+model.fit(data, max_clusters=5, obj="SI", verbose=False)
 labels = model.predict(data.X_test)
+```
+
+#### Compare two optimizers on two clusterers
+
+```python
+from metacluster import MetaCluster, MhaKMeansTuner, MhaGaussianMixtureTuner, get_dataset
+
+data = get_dataset("Iris")
+data.split_train_val_test(random_state=7)
+data.scale_splits(method="StandardScaler")
+budget = {"epoch": 3, "pop_size": 10}
+run = MetaCluster(["OriginalGWO", "OriginalWOA"], [budget, budget], ["SI"], n_trials=2, seed=7)
+run.execute(
+    data, clusterers=[MhaKMeansTuner, MhaGaussianMixtureTuner],
+    evaluation="validation", list_metric=["SI", "DBI"], verbose=False,
+)
+print(run.results_.groupby(["clusterer", "optimizer"])[["SI", "DBI"]].mean())
+```
+
+See the [comparison guide](https://github.com/thieu1995/MetaCluster/blob/dev/1.4.0/docs/source/pages/comparisons.rst) for per-model search spaces, paired seeds and CSV outputs.
+
+#### Tune with cross-validation
+
+```python
+from metacluster import MhaCVClusteringTuner, get_dataset
+
+data = get_dataset("Iris")
+data.split_train_test(random_state=7)
+model = MhaCVClusteringTuner("OriginalGWO", {"epoch": 3, "pop_size": 10}, cv=3, seed=7)
+model.fit(data, max_clusters=5, verbose=False)  # Each fold fits its own scaler.
+print(model.best_score_, model.predict(data.X_test))
+```
+
+#### Learn representative rows or select features
+
+```python
+from metacluster import MhaFeatureSelectionTuner, MhaKMedoidsClustering, get_dataset
+
+data = get_dataset("Wine")
+data.split_train_val_test(random_state=7)
+data.scale_splits(method="StandardScaler")
+budget = {"epoch": 3, "pop_size": 10}
+medoids = MhaKMedoidsClustering("OriginalGWO", budget, seed=7)
+medoids.fit(data, n_clusters=3, metric="manhattan", verbose=False)
+selector = MhaFeatureSelectionTuner("OriginalGWO", budget, seed=7)
+selector.fit(data, max_clusters=4, verbose=False)
+print(medoids.medoid_indices_, selector.selected_features_)
+```
+
+#### Find dense regions and noise
+
+```python
+from metacluster import MhaDBSCANTuner, get_dataset
+
+data = get_dataset("Iris")
+X, _ = data.scale(data.X, method="StandardScaler")
+model = MhaDBSCANTuner("OriginalGWO", {"epoch": 3, "pop_size": 10}, seed=7)
+labels = model.fit_predict(X, verbose=False)
+print(model.best_parameters, "Noise points", (labels == -1).sum())
 ```
 
 For DBSCAN, agglomerative and spectral clustering, use `fit_predict(X)` or `labels_` on the fitted rows.
