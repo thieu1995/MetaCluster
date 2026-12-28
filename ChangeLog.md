@@ -1,3 +1,45 @@
+# Version 1.4.0 (unreleased)
+
+### 🎯 Clustering models
+
+- Added `MhaClusteringTuner` for cloneable scikit-learn clusterers with `fit_predict`. Each MEALPY variable names one estimator parameter. Each candidate gets a separate estimator.
+- Added predictive presets for `MhaMiniBatchKMeansTuner` (K, batch size and initialization) and `MhaGaussianMixtureTuner` (component count and covariance type).
+- Added `MhaAgglomerativeClusteringTuner` (K and linkage), `MhaSpectralClusteringTuner` (K, RBF gamma and label assignment) and `MhaDBSCANTuner` (radius and minimum samples). Use `fit_predict` or `labels_` for their training partitions.
+- Kept the positional KMeans tuning interface and its default SSEI objective. All estimator tuners expose `best_parameters`, `best_estimator`, `best_score_`, `labels_` and `convergence`.
+- Added explicit `n_clusters` to center training and experiment execution. It takes precedence over label counts and automatic K selection.
+
+### 🧩 New training methods
+
+- `MhaFeatureSelectionTuner` searches a nonempty binary feature mask jointly with estimator parameters. It scores all partitions in a common feature space and returns a pipeline that applies the learned mask.
+- `MhaKMedoidsClustering` selects distinct training exemplars by rank. It supports Manhattan and Euclidean assignments, an unsquared distance objective, alternative internal scores, medoid indices and distance transforms.
+- `MhaCVClusteringTuner` reuses shuffled folds across candidates, standardizes each fold from its training rows and refits the winner on all supplied training rows. The default objective is mean validation silhouette.
+
+### 🧪 Validation and reproducibility
+
+- Added `Data.split_train_val_test` and `Data.scale_splits`. Validation and test fractions refer to the full dataset. Optional stratification stays aligned across both splits.
+- Corrected `split_train_test(inplace=False)` so it returns arrays without mutating stored splits. Replacing a split clears stale validation data.
+- `MetaCluster` and `MhaKCentersClustering` use the training split when present. Predictive tuners accept `X_val` and never fit on those rows. Keep test data for the final evaluation.
+- Seeded KMeans, Gaussian mixtures, gap references, MEALPY, fold shuffling and unset estimator random states. Removed global NumPy seeding from tests.
+- Trial one uses the root seed. Subsequent trials use distinct consecutive 32-bit seeds shared across optimizers and objectives. Every trial CSV records its seed and trial number.
+- Isolated optimizer instances, parameter dictionaries and termination state across runs. Checked sequential, swarm, thread and process execution. Invalid worker settings and unsupported parallel execution now raise explicit errors.
+- Corrected elbow selection for nonconsecutive candidates, BIC minimization, negative silhouettes, small datasets and array-valued gap references. Added `bic` and `bayesian_information` while keeping the legacy spelling.
+
+### 📊 Metrics and outputs
+
+- Integrated the PerMetrics 2.2 registry with 23 internal and 27 external scores. Unlabeled search rejects objectives requiring reference labels. Labeled experiments can still optimize external scores explicitly.
+- Penalized nonfinite or degenerate partitions in the objective's direction. DBSCAN uses DBCVI by default. Other internal scores exclude noise points.
+- Fixed elapsed time reporting, default metric selection, boxplot axis labels, single-epoch curves and comparisons with unequal convergence lengths. Repeated experiments preserve earlier CSVs in separate run directories.
+- Removed the obsolete global Kaleido setting. Added standalone HTML output. Static PNG and PDF exports with Kaleido 1 require Chrome or Chromium.
+
+### 📦 Compatibility and maintenance
+
+- Raised the Python minimum to 3.8, MEALPY to 3.1.0, PerMetrics to 2.2.0 and scikit-learn to 1.3.2. Removed the NumPy 1.26 cap and aligned visualization dependencies.
+- Added an isolated build configuration, included requirements in the source distribution and verified bundled data loading from the wheel.
+- Replaced obsolete dependency downloads in GitHub Actions with package installs and pip caching. Test Python 3.8–3.14 on pushes to master and development branches, pull requests and releases. Publication is restricted to published releases after tests and packaging succeed.
+- Added executable examples, regression tests, Ruff checks, a strict Sphinx build and API documentation for the new classes. Corrected installation links, package badges, DOI targets and the MEALPY optimizer name in the quick start.
+
+---------------------------------------------------------------------
+
 
 # Version 1.3.0
 

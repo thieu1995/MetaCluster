@@ -108,9 +108,10 @@ class MhaKMedoidsClustering(_BaseSearch):
             raise ValueError("n_clusters must be between 2 and n_samples - 1.")
         if metric not in ("euclidean", "manhattan"):
             raise ValueError("Use euclidean or manhattan for metric.")
-        self.metric_ = "cityblock" if metric == "manhattan" else metric
-        problem = _MedoidProblem(X, n_clusters, obj, self.metric_, verbose)
+        distance = "cityblock" if metric == "manhattan" else metric
+        problem = _MedoidProblem(X, n_clusters, obj, distance, verbose)
         solution = self._solve(problem, mode, n_workers, termination)
+        self.metric_ = distance
         self.medoid_indices_ = problem.medoids(solution)
         self.cluster_centers_ = X[self.medoid_indices_]
         distances = self.transform(X)

@@ -13,7 +13,7 @@ representative rows and feature subsets.
    :target: https://github.com/thieu1995/MetaCluster/actions/workflows/publish-package.yaml
    :alt: CI status
 
-.. image:: https://zenodo.org/badge/670197315.svg
+.. image:: https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8214539-blue?logo=zenodo
    :target: https://doi.org/10.5281/zenodo.8214539
    :alt: Zenodo DOI
 

@@ -99,3 +99,13 @@ def test_finder_and_train_only(blobs, search):
     model.fit(blobs, cluster_finder="silhouette", verbose=False)
     np.testing.assert_array_equal(model.cluster_centers_, first)
     assert len(model.labels_) == len(blobs.X_train)
+
+
+def test_unseeded_trial_can_be_replayed_with_recorded_seed(blobs, tmp_path):
+    data = Data(blobs.X)
+    experiment = MetaCluster(["OriginalGWO"], [{"epoch": 1, "pop_size": 8}], ["SSEI"], 1, seed=None)
+    experiment.execute(data, save_path=tmp_path, verbose=False)
+    first = pd.read_csv(Path(experiment.save_path) / "result_labels.csv")
+    experiment.seed = int(first.seed.iloc[0])
+    experiment.execute(data, save_path=tmp_path, verbose=False)
+    pd.testing.assert_frame_equal(first, pd.read_csv(Path(experiment.save_path) / "result_labels.csv"))

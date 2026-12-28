@@ -5,6 +5,7 @@ from permetrics import ClusteringMetric
 from sklearn.cluster import KMeans, MiniBatchKMeans
 
 from metacluster import MhaClusteringTuner, MhaKMeansTuner
+from tests.conftest import MODES
 
 
 def test_generic_validation_and_refit(blobs, search):
@@ -21,7 +22,7 @@ def test_generic_validation_and_refit(blobs, search):
     assert len(model.predict(blobs.X_test)) == len(blobs.X_test)
 
 
-@pytest.mark.parametrize("mode,workers", [("single", None), ("swarm", None), ("thread", 2)])
+@pytest.mark.parametrize("mode,workers", MODES)
 def test_kmeans_api_and_repeatability(blobs, search, mode, workers):
     model = MhaKMeansTuner(**search)
     options = dict(max_clusters=4, verbose=False, mode=mode, n_workers=workers)
@@ -44,3 +45,13 @@ def test_bound_errors(blobs, search):
         MhaKMeansTuner(**search).fit(blobs.X, obj="MIS")
     with pytest.raises(ValueError, match="No valid clustering"):
         model.fit(blobs.X, IntegerVar(lb=1, ub=1, name="n_clusters"), verbose=False)
+
+
+def test_estimator_random_state_and_numpy_state(blobs, search):
+    initial = np.random.get_state()
+    tuner = MhaClusteringTuner(**search, estimator=KMeans(n_init="auto", random_state=71))
+    tuner.fit(blobs.X, IntegerVar(lb=2, ub=4, name="n_clusters"), verbose=False)
+    assert tuner.best_estimator.random_state == 71
+    current = np.random.get_state()
+    np.testing.assert_array_equal(initial[1], current[1])
+    assert initial[2:] == current[2:]

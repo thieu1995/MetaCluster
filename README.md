@@ -5,35 +5,35 @@
 
 ---
 
-[![GitHub release](https://img.shields.io/badge/release-1.3.0-yellow.svg)](https://github.com/thieu1995/metacluster/releases)
-[![Wheel](https://img.shields.io/pypi/wheel/gensim.svg)](https://pypi.python.org/pypi/metacluster) 
+[![GitHub release](https://img.shields.io/github/v/release/thieu1995/MetaCluster.svg?logo=github)](https://github.com/thieu1995/metacluster/releases)
+[![Wheel](https://img.shields.io/pypi/wheel/metacluster.svg)](https://pypi.org/project/metacluster/)
 [![PyPI version](https://badge.fury.io/py/metacluster.svg)](https://badge.fury.io/py/metacluster)
 ![PyPI - Python Version](https://img.shields.io/pypi/pyversions/metacluster.svg)
 ![PyPI - Status](https://img.shields.io/pypi/status/metacluster.svg)
-[![Downloads](https://static.pepy.tech/badge/MetaCluster)](https://pepy.tech/project/MetaCluster)
+[![Downloads](https://static.pepy.tech/badge/MetaCluster)](https://pepy.tech/projects/metacluster)
 [![Tests & Publishes to PyPI](https://github.com/thieu1995/metacluster/actions/workflows/publish-package.yaml/badge.svg)](https://github.com/thieu1995/metacluster/actions/workflows/publish-package.yaml)
 ![GitHub Release Date](https://img.shields.io/github/release-date/thieu1995/metacluster.svg)
 [![Documentation Status](https://readthedocs.org/projects/metacluster/badge/?version=latest)](https://metacluster.readthedocs.io/en/latest/?badge=latest)
 [![Chat](https://img.shields.io/badge/Chat-on%20Telegram-blue)](https://t.me/+fRVCJGuGJg1mNDg1)
 ![GitHub contributors](https://img.shields.io/github/contributors/thieu1995/metacluster.svg)
 [![GitTutorial](https://img.shields.io/badge/PR-Welcome-%23FF8300.svg?)](https://git-scm.com/book/en/v2/GitHub-Contributing-to-a-Project)
-[![DOI](https://zenodo.org/badge/670197315.svg)](https://zenodo.org/badge/latestdoi/670197315)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.8214539-blue?logo=zenodo)](https://doi.org/10.5281/zenodo.8214539)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/thieu1995/MetaCluster/blob/master/LICENSE)
 
 
 MetaCluster is the largest open-source nature-inspired optimization (Metaheuristic Algorithms) library for 
 clustering problem in Python
 
 * **Free software:** GNU General Public License (GPL) V3 license
-* **Provided 3 classes: `MetaCluster`, `MhaKCentersClustering`, and `MhaKMeansTuner`**
+* **Core classes** include `MetaCluster`, `MhaKCentersClustering`, and `MhaKMeansTuner`. See [new tuners and training methods](#new-in-140) below.
 * **Total nature-inspired metaheuristic optimizers (Metaheuristic Algorithms)**: > 200 optimizers
-* **Total objective functions (as fitness)**: > 40 objectives
+* **Total objective functions (as fitness)**: 23 internal objectives and 27 label-based objectives in PerMetrics 2.2
 * **Total supported datasets**: 48 datasets from Scikit learn, UCI, ELKI, KEEL...
-* **Total performance metrics**: > 40 metrics
+* **Total performance metrics**: 50 metrics in PerMetrics 2.2
 * **Total different way of detecting the K value**: >= 10 methods
 * **Documentation:** https://metacluster.readthedocs.io/en/latest/
-* **Python versions:** >= 3.7.x
-* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy, permetrics, plotly, kaleido
+* **Python versions:** >= 3.8
+* **Dependencies:** numpy, scipy, scikit-learn, pandas, mealpy >= 3.1.0, permetrics >= 2.2.0, plotly >= 6.1.1, kaleido >= 1.0
 
 
 
@@ -65,7 +65,7 @@ Please include these citations if you plan to use this library:
 
 # Installation
 
-* Install the [current PyPI release](https://pypi.python.org/pypi/metacluster):
+* Install the [current PyPI release](https://pypi.org/project/metacluster/):
 ```bash
 $ pip install metacluster
 ```
@@ -76,6 +76,28 @@ $ python
 >>> import metacluster
 >>> metacluster.__version__
 ```
+
+### New in 1.4.0
+
+To try the development version, run `python -m pip install "git+https://github.com/thieu1995/MetaCluster.git@dev/1.4.0"`.
+
+* 🎯 Tune MiniBatchKMeans, GaussianMixture, AgglomerativeClustering, SpectralClustering and DBSCAN, or pass a scikit-learn estimator to `MhaClusteringTuner`.
+* 🧩 Learn representative samples with `MhaKMedoidsClustering` or jointly select columns and parameters with `MhaFeatureSelectionTuner`.
+* 🧪 Use `MhaCVClusteringTuner` for fold-wise validation or pass a validation set to a predictive tuner.
+
+```python
+from metacluster import MhaGaussianMixtureTuner, get_dataset
+
+data = get_dataset("Iris")
+data.split_train_val_test(random_state=7)
+data.scale_splits(method="StandardScaler")
+model = MhaGaussianMixtureTuner("OriginalGWO", {"epoch": 3, "pop_size": 10}, seed=7)
+model.fit(data.X_train, X_val=data.X_val, max_clusters=5, obj="SI", verbose=False)
+labels = model.predict(data.X_test)
+```
+
+For DBSCAN, agglomerative and spectral clustering, use `fit_predict(X)` or `labels_` on the fitted rows.
+The [examples](https://github.com/thieu1995/MetaCluster/tree/dev/1.4.0/examples) cover each training method.
 
 ### Examples
 
@@ -91,9 +113,9 @@ from metacluster import get_dataset
 
 # Try unknown data
 get_dataset("unknown")
-# Enter: 1      -> This wil list all of avaialble dataset
+# An unknown name lists the available datasets.
 
-data = get_dataset("Arrhythmia")
+data = get_dataset("Iris")
 ```
 
 * Or you can load your own dataset 
@@ -103,15 +125,15 @@ import pandas as pd
 from metacluster import Data
 
 # load X and y
-# NOTE MetaCluster accepts numpy arrays only, hence use the .values attribute
-dataset = pd.read_csv('examples/dataset.csv', index_col=0).values
+# Convert the table to a NumPy array with one row per sample.
+dataset = pd.read_csv('your_dataset.csv', index_col=0).values  # Replace with your CSV path
 X, y = dataset[:, 0:-1], dataset[:, -1]
 data = Data(X, y, name="my-dataset")
 ```
 
 #### 2. Next, scale your features
 
-**You should confirm that your dataset is scaled and normalized**
+For a single in-sample experiment, choose one of the following scalers. For held-out evaluation, split first and use `scale_splits()` as shown above.
 
 ```python
 # MinMaxScaler 
@@ -134,7 +156,7 @@ data.X, scaler = data.scale(data.X, method="Normalizer", norm="l2")   # "l1" or 
 #### 3. Next, select Metaheuristic Algorithm, Its parameters, list of objectives, and list of performance metrics 
 
 ```python
-list_optimizer = ["BaseFBIO", "OriginalGWO", "OriginalSMA"]
+list_optimizer = ["OriginalFBIO", "OriginalGWO", "OriginalSMA"]
 list_paras = [
     {"name": "FBIO", "epoch": 10, "pop_size": 30},
     {"name": "GWO", "epoch": 10, "pop_size": 30},
@@ -170,7 +192,7 @@ model.save_convergences()
 
 As you can see, you can define different datasets and using the same model to run it. 
 Remember to set the name to your dataset, because the folder that hold your results is the name of your dataset.
-More examples can be found [here](/examples)
+Each trial records its own seed in the CSV outputs. Static figures require Chrome or Chromium with Kaleido 1. Use `exts=(".html",)` in both plot methods for interactive HTML.
 
 
 # Support 
@@ -204,12 +226,12 @@ More examples can be found [here](/examples)
 1. https://jtemporal.com/kmeans-and-elbow-method/
 2. https://medium.com/@masarudheena/4-best-ways-to-find-optimal-number-of-clusters-for-clustering-with-python-code-706199fa957c
 3. https://github.com/minddrummer/gap/blob/master/gap/gap.py
-4. https://www.tandfonline.com/doi/pdf/10.1080/03610927408827101
+4. https://doi.org/10.1080/03610927408827101
 5. https://doi.org/10.1016/j.engappai.2018.03.013
 6. https://github.com/tirthajyoti/Machine-Learning-with-Python/blob/master/Clustering-Dimensionality-Reduction/Clustering_metrics.ipynb
 7. https://elki-project.github.io/
 8. https://sci2s.ugr.es/keel/index.php
 9. https://archive.ics.uci.edu/datasets
 10. https://python-charts.com/distribution/box-plot-plotly/
-11. https://plotly.com/python/box-plots/?_ga=2.50659434.2126348639.1688086416-114197406.1688086416#box-plot-styling-mean--standard-deviation
+11. https://plotly.com/python/box-plots/
 ```

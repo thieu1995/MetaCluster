@@ -83,10 +83,10 @@ class MetaCluster(_Support):
         self.list_metric = self._metrics(
             objectives if list_metric is None else list_metric, train.y is not None
         )
-        k = mu.cluster_count(train, cluster_finder, self.seed, n_clusters)
         seed = mu.check_seed(self.seed)
         if seed is None:
             seed = int(np.random.SeedSequence().generate_state(1)[0])
+        k = mu.cluster_count(train, cluster_finder, seed, n_clusters)
         self.trial_seeds_ = [(seed + i) % 2**32 for i in range(self.n_trials)]
         folder = Path(save_path) / train.get_name()
         run = folder
