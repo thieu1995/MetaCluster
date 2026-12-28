@@ -7,6 +7,7 @@ import numpy as np
 from mealpy import FloatVar, Optimizer, Problem, get_all_optimizers
 from permetrics import ClusteringMetric
 from scipy.spatial.distance import cdist
+from sklearn.base import clone
 from sklearn.cluster import KMeans
 from sklearn.utils.validation import check_array
 
@@ -106,21 +107,36 @@ class ClusteringProblem(Problem):
         return float(value) if np.isfinite(value) else self.penalty
 
 
-class KMeansParametersProblem(ClusteringProblem):
-    def __init__(self, bounds=None, minmax="min", X=None, obj_name=None, seed=None, **kwargs):
-        super().__init__(bounds, minmax, seed=seed, **kwargs)
-        self.X = X
-        self.obj_name = obj_name
+class EstimatorProblem(ClusteringProblem):
+    """Fit a fresh clone per candidate. Validation data never enters fit_predict."""
+
+    def __init__(self, bounds, minmax, X, obj_name, estimator, X_val=None, **kwargs):
+        super().__init__(bounds, minmax, **kwargs)
+        self.X, self.X_val = X, X_val
+        self.estimator, self.obj_name = estimator, obj_name
+
+    def fit_candidate(self, solution):
+        model = clone(self.estimator).set_params(**self.decode_solution(solution))
+        labels = model.fit_predict(self.X)
+        return model, np.asarray(labels)
 
     def get_model(self, solution):
-        return (
-            KMeans(random_state=self.seed, n_init="auto")
-            .set_params(**self.decode_solution(solution))
-            .fit(self.X)
-        )
+        return self.fit_candidate(solution)[0]
 
     def obj_func(self, solution):
-        return self.score_partition(self.X, self.get_model(solution).labels_)
+        model, labels = self.fit_candidate(solution)
+        if self.X_val is None:
+            return self.score_partition(self.X, labels)
+        return self.score_partition(self.X_val, model.predict(self.X_val))
+
+
+class KMeansParametersProblem(EstimatorProblem):
+    """Compatibility wrapper for callers constructing a KMeans problem directly."""
+
+    def __init__(self, bounds=None, minmax="min", X=None, obj_name=None, seed=None, **kwargs):
+        super().__init__(
+            bounds, minmax, X, obj_name, KMeans(n_init="auto", random_state=seed), seed=seed, **kwargs
+        )
 
 
 class KCentersClusteringProblem(ClusteringProblem):

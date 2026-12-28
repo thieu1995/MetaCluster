@@ -1,6 +1,11 @@
 """Single-optimizer clustering models."""
 
+from numbers import Integral
+
 import numpy as np
+from mealpy.utils.space import BaseVar
+from sklearn.base import clone
+from sklearn.cluster import KMeans
 from mealpy import CategoricalVar, IntegerVar, StringVar
 
 from metacluster.utils import cluster, mealpy_util as mu
@@ -53,47 +58,131 @@ class _BaseSearch(_Support):
         return best.solution
 
 
-class MhaKMeansTuner(_BaseSearch):
-    """Tune scikit-learn KMeans using an internal PerMetrics objective."""
+class MhaClusteringTuner(_BaseSearch):
+    """Tune a cloneable scikit-learn clusterer with MEALPY variables.
+
+    Supply a clusterer via the estimator keyword and name every search variable
+    after a parameter from its get_params(). Unset random states inherit seed.
+    Models without predict support only in-sample objectives and fit_predict.
+    """
+
+    estimator_class = None
+    default_objective = "SI"
+    problem_class = mu.EstimatorProblem
+
+    def __init__(self, optimizer="OriginalGWO", optimizer_paras=None, seed=20, *, estimator=None):
+        super().__init__(optimizer, optimizer_paras, seed)
+        if estimator is None and self.estimator_class is not None:
+            estimator = self.estimator_class()
+        if not hasattr(estimator, "fit_predict") or not hasattr(estimator, "get_params"):
+            raise TypeError("estimator must implement get_params and fit_predict.")
+        self.estimator = estimator
+
+    def _default_bounds(self, X, max_clusters):
+        raise ValueError("Provide mealpy_bound for a custom estimator.")
+
+    def _bounds(self, X, mealpy_bound, max_clusters):
+        if mealpy_bound is None:
+            if isinstance(max_clusters, bool) or not isinstance(max_clusters, Integral) or max_clusters < 2:
+                raise ValueError("max_clusters must be an integer >= 2.")
+            mealpy_bound = self._default_bounds(X, min(max_clusters, len(X) - 1))
+        bounds = [mealpy_bound] if isinstance(mealpy_bound, BaseVar) else list(mealpy_bound)
+        if not bounds or not all(isinstance(var, BaseVar) for var in bounds):
+            raise ValueError("mealpy_bound must contain MEALPY variables.")
+        names = {var.name for var in bounds}
+        if len(names) != len(bounds):
+            raise ValueError("Each search variable needs a unique name.")
+        unknown = names.difference(self.estimator.get_params())
+        if unknown:
+            raise ValueError(f"Unknown estimator parameters: {sorted(unknown)}.")
+        return bounds
+
+    def _make_problem(self, X, X_val, bounds, obj, verbose):
+        estimator = clone(self.estimator)
+        # Keep the estimator deterministic across candidates and the final refit.
+        seed = mu.check_seed(self.seed)
+        if seed is None:
+            seed = int(np.random.SeedSequence().generate_state(1)[0])
+        estimator.set_params(
+            **{
+                key: seed
+                for key, value in estimator.get_params().items()
+                if key.split("__")[-1] == "random_state" and value is None
+            }
+        )
+        return self.problem_class(
+            bounds,
+            cluster.check_metric(obj),
+            X,
+            obj,
+            estimator,
+            X_val=X_val,
+            seed=seed,
+            log_to="console" if verbose else None,
+        )
 
     def fit(
         self,
         X,
         mealpy_bound=None,
         max_clusters=10,
-        obj="SSEI",
+        obj=None,
         verbose=True,
         mode="single",
         n_workers=None,
         termination=None,
+        *,
+        X_val=None,
     ):
+        """Optimize on training labels or predictions on X_val, then refit only on X.
+
+        X and X_val are feature matrices. Supply MEALPY variables in mealpy_bound
+        to replace a preset space. The optimizer minimizes or maximizes obj according
+        to PerMetrics. mode, n_workers and termination are passed to MEALPY.
+        """
         X = mu.features(X, min_samples=3)
-        direction = cluster.check_metric(obj)
-        if mealpy_bound is None:
-            mealpy_bound = [
-                IntegerVar(lb=2, ub=min(max_clusters, len(X) - 1), name="n_clusters"),
-                StringVar(valid_sets=("k-means++", "random"), name="init"),
-                CategoricalVar(valid_sets=(200, 250, 300, 350, 400, 450, 500), name="max_iter"),
-                StringVar(valid_sets=("lloyd", "elkan"), name="algorithm"),
-            ]
-        problem = mu.KMeansParametersProblem(
-            mealpy_bound,
-            direction,
-            X,
-            obj,
-            seed=mu.check_seed(self.seed),
-            log_to="console" if verbose else None,
+        if X_val is not None:
+            if not hasattr(self.estimator, "predict"):
+                raise ValueError("Validation requires an estimator with predict.")
+            X_val = mu.features(X_val, X.shape[1], min_samples=3)
+        bounds = self._bounds(X, mealpy_bound, max_clusters)
+        problem = self._make_problem(
+            X, X_val, bounds, self.default_objective if obj is None else obj, verbose
         )
         solution = self._solve(problem, mode, n_workers, termination)
         self.best_parameters = problem.decode_solution(solution)
-        self.best_estimator = problem.get_model(solution)
-        self.labels_ = self.best_estimator.labels_
+        self.best_estimator, self.labels_ = problem.fit_candidate(solution)
+        self.n_features_in_ = X.shape[1]
         return self
 
+    def fit_predict(self, X, **kwargs):
+        """Fit and return the training labels, including noise labels."""
+        return self.fit(X, **kwargs).labels_
+
     def predict(self, X):
+        """Predict new rows only if the underlying estimator supports prediction."""
         if self.best_estimator is None:
             raise ValueError("Call fit before predict.")
-        return self.best_estimator.predict(X)
+        if not hasattr(self.best_estimator, "predict"):
+            raise NotImplementedError(
+                "This clusterer has no predict. Use labels_ or fit_predict on training data."
+            )
+        return self.best_estimator.predict(mu.features(X, self.n_features_in_))
+
+
+class MhaKMeansTuner(MhaClusteringTuner):
+    """Tune KMeans cluster count, initialization, iteration limit and algorithm (default SSEI)."""
+
+    estimator_class = KMeans
+    default_objective = "SSEI"
+
+    def _default_bounds(self, X, max_clusters):
+        return [
+            IntegerVar(lb=2, ub=max_clusters, name="n_clusters"),
+            StringVar(valid_sets=("k-means++", "random"), name="init"),
+            CategoricalVar(valid_sets=(200, 250, 300, 350, 400, 450, 500), name="max_iter"),
+            StringVar(valid_sets=("lloyd", "elkan"), name="algorithm"),
+        ]
 
 
 class MhaKCentersClustering(_BaseSearch):

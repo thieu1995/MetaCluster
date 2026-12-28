@@ -1,24 +1,20 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 11:15, 10/11/2023 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Use validation predictions to select K and report test performance once."""
 
-from metacluster import get_dataset, MhaKMeansTuner
-import time
+from permetrics import ClusteringMetric
 
-data = get_dataset("aggregation")
-data.X, scaler = data.scale(data.X, method="MinMaxScaler", feature_range=(0, 1))
+from metacluster import MhaKMeansTuner, get_dataset
 
-# Get all supported methods and print them out
-MhaKMeansTuner.get_support(name="all")
 
-time_run = time.perf_counter()
-model = MhaKMeansTuner(optimizer="OriginalWOA", optimizer_paras={"name": "GWO", "epoch": 10, "pop_size": 20}, seed=10)
-model.fit(data.X, mealpy_bound=None, max_clusters=5, obj="SSEI", verbose=True)
+def main():
+    data = get_dataset("Iris")
+    data.split_train_val_test(random_state=10)
+    data.scale_splits(method="StandardScaler")
+    tuner = MhaKMeansTuner("OriginalWOA", {"epoch": 3, "pop_size": 10}, seed=10)
+    tuner.fit(data.X_train, max_clusters=5, obj="SI", X_val=data.X_val, verbose=False)
+    labels = tuner.predict(data.X_test)
+    print(tuner.best_parameters, "Validation SI", tuner.best_score_)
+    print("Test ARS", ClusteringMetric(y_true=data.y_test, y_pred=labels).ARS())
 
-print(model.best_parameters)
-print(model.best_estimator.predict(data.X))
-print(model.predict(data.X))
 
-print(f"Time process: {time.perf_counter() - time_run} seconds")
+if __name__ == "__main__":
+    main()
