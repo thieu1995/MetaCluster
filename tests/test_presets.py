@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from permetrics import ClusteringMetric
 
-from metacluster import MhaAgglomerativeClusteringTuner, MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner
+from metacluster import MhaSpectralClusteringTuner, MhaAgglomerativeClusteringTuner, MhaMiniBatchKMeansTuner, MhaGaussianMixtureTuner
 
 
 @pytest.mark.parametrize("tuner,key", [(MhaGaussianMixtureTuner, "n_components"), (MhaMiniBatchKMeansTuner, "n_clusters")])
@@ -19,7 +19,7 @@ def test_predictive_presets(tuner, key, blobs, search):
     np.testing.assert_array_equal(labels, model.labels_)
 
 
-@pytest.mark.parametrize("tuner", [MhaAgglomerativeClusteringTuner])
+@pytest.mark.parametrize("tuner", [MhaAgglomerativeClusteringTuner, MhaSpectralClusteringTuner])
 def test_transductive_presets(tuner, blobs, search):
     model = tuner(**search)
     labels = model.fit_predict(blobs.X, max_clusters=4, verbose=False)

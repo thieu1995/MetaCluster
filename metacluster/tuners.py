@@ -1,7 +1,7 @@
 """Preset scikit-learn clustering search spaces."""
 
-from mealpy import IntegerVar, StringVar
-from sklearn.cluster import AgglomerativeClustering, MiniBatchKMeans
+from mealpy import FloatVar, IntegerVar, StringVar
+from sklearn.cluster import AgglomerativeClustering, MiniBatchKMeans, SpectralClustering
 from sklearn.mixture import GaussianMixture
 
 from metacluster.mha_cluster import MhaClusteringTuner
@@ -41,4 +41,17 @@ class MhaAgglomerativeClusteringTuner(MhaClusteringTuner):
         return [
             IntegerVar(lb=2, ub=max_clusters, name="n_clusters"),
             StringVar(valid_sets=("ward", "complete", "average", "single"), name="linkage"),
+        ]
+
+
+class MhaSpectralClusteringTuner(MhaClusteringTuner):
+    """Tune K, RBF kernel width and the spectral embedding assignment rule."""
+
+    estimator_class = SpectralClustering
+
+    def _default_bounds(self, X, max_clusters):
+        return [
+            IntegerVar(lb=2, ub=max_clusters, name="n_clusters"),
+            FloatVar(lb=0.1, ub=2.0, name="gamma"),
+            StringVar(valid_sets=("kmeans", "cluster_qr"), name="assign_labels"),
         ]
